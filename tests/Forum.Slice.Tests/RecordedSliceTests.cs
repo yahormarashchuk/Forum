@@ -35,28 +35,39 @@ public sealed class RecordedSliceTests
 
         var traced = outcome.Projection.TraceLinks.Select(l => l.Requirement.Id.Value).ToHashSet();
         Assert.Superset(new HashSet<string> { "R17.2", "R18.1", "R20.1", "R22.3" }, traced);
-        Assert.True(ApprovalGate.IsValidFor(approval, outcome.Projection.Bytes.AsSpan(), outcome.Request.Ledger, outcome.Projection.TraceLinks, SessionSlice.Context(SessionSlice.Grant()), SessionSlice.Now));
+        Assert.True(ApprovalGate.IsValidFor(approval, outcome.Projection.Bytes.AsSpan(), outcome.Request.Ledger, SessionSlice.Context(SessionSlice.Grant()), SessionSlice.Now));
 
         Assert.Contains(outcome.Projection.Digest!, outcome.Preview, StringComparison.Ordinal);
         Assert.All(packet.InputFiles, f => Assert.Contains($"{f.Path}, {f.Size} bytes, {f.Digest}", outcome.Preview, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Two separate witnesses. The requirement text is the host-projected ledger text (Exportable critical requirements),
+    /// so its presence proves the projection rule, not model quality. The model-authored criteria traced to each
+    /// requirement must still state the observable outcome themselves.
+    /// </summary>
     [Theory]
-    [InlineData("R17.2", new[] { "own tenant", "trusted tenant context", "untrusted", "Denied", "unchanged" })]
-    [InlineData("R18.1", new[] { "idle deadline", "absolute deadline", "8 hours", "30 minutes", "earlier of", "Expired", "UTC", "injected clock" })]
-    public async Task CriticalTenantAndExpiryBehaviorSurvivesIntoThePacket(string requirement, string[] obligations)
+    [InlineData("R17.2", new[] { "own tenant", "trusted tenant context", "untrusted", "Denied", "unchanged" }, new[] { "Denied", "unchanged" })]
+    [InlineData("R18.1", new[] { "idle deadline", "absolute deadline", "8 hours", "30 minutes", "earlier of", "Expired", "UTC", "injected clock" }, new[] { "Expired", "stores nothing" })]
+    public async Task CriticalTenantAndExpiryBehaviorSurvivesIntoThePacket(string requirement, string[] obligations, string[] criterionOutcomes)
     {
         var outcome = await Golden();
         var packet = outcome.Projection!.Packet!;
-        var traced = outcome.Projection.TraceLinks.Where(l => l.Requirement.Id.Value == requirement).Select(l => l.CriterionId).ToHashSet();
-
-        var criteria = packet.Criteria.Where(c => traced.Contains(c.Id)).ToArray();
-        Assert.NotEmpty(criteria);
-        var publicText = string.Join("\n", packet.Requirements.Select(r => r.Statement).Concat(packet.Constraints)
-            .Concat(criteria.SelectMany(c => new[] { c.Given, c.When, c.Then })));
+        var ledgerText = outcome.Request.Ledger.CurrentOf(new(requirement))!.NormativeText;
+        Assert.Contains(outcome.Projection.LedgerTextExported, r => r.Id.Value == requirement);
+        var statement = Assert.Single(packet.Requirements, r => r.Statement == ledgerText).Statement;
         foreach (var obligation in obligations)
         {
-            Assert.Contains(obligation, publicText, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(obligation, statement, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var traced = outcome.Projection.TraceLinks.Where(l => l.Requirement.Id.Value == requirement).Select(l => l.CriterionId).ToHashSet();
+        var criteria = packet.Criteria.Where(c => traced.Contains(c.Id)).ToArray();
+        Assert.NotEmpty(criteria);
+        var criterionText = string.Join("\n", criteria.SelectMany(c => new[] { c.Given, c.When, c.Then }));
+        foreach (var expected in criterionOutcomes)
+        {
+            Assert.Contains(expected, criterionText, StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -145,23 +156,23 @@ public sealed class RecordedSliceTests
         var outcome = await Golden();
         var approval = outcome.Approval!;
         var bytes = outcome.Projection!.Bytes.ToArray();
-        var links = outcome.Projection.TraceLinks;
+        Assert.Equal(outcome.Projection.TraceLinks.Length, approval.TraceLinks.Length);
         var ledger = outcome.Request.Ledger;
         var context = SessionSlice.Context(SessionSlice.Grant());
-        Assert.True(ApprovalGate.IsValidFor(approval, bytes, ledger, links, context, SessionSlice.Now));
+        Assert.True(ApprovalGate.IsValidFor(approval, bytes, ledger, context, SessionSlice.Now));
 
         var tampered = (byte[])bytes.Clone();
         var at = Encoding.UTF8.GetString(tampered).IndexOf("\"objective\":\"", StringComparison.Ordinal) + 13;
         tampered[at] ^= 0x20;
-        Assert.False(ApprovalGate.IsValidFor(approval, tampered, ledger, links, context, SessionSlice.Now));
+        Assert.False(ApprovalGate.IsValidFor(approval, tampered, ledger, context, SessionSlice.Now));
 
         var narrowed = SessionSlice.Grant(allowTestCreate: false);
-        Assert.False(ApprovalGate.IsValidFor(approval, bytes, ledger, links, SessionSlice.Context(narrowed), SessionSlice.Now));
-        Assert.False(ApprovalGate.IsValidFor(approval, bytes, ledger, links, context with { CliVersion = "2.1.324" }, SessionSlice.Now));
-        Assert.False(ApprovalGate.IsValidFor(approval, bytes, ledger, links, context, approval.Binding.ExpiresAt));
+        Assert.False(ApprovalGate.IsValidFor(approval, bytes, ledger, SessionSlice.Context(narrowed), SessionSlice.Now));
+        Assert.False(ApprovalGate.IsValidFor(approval, bytes, ledger, context with { CliVersion = "2.1.324" }, SessionSlice.Now));
+        Assert.False(ApprovalGate.IsValidFor(approval, bytes, ledger, context, approval.Binding.ExpiresAt));
 
         var reopened = ledger.Supersede(ledger.CurrentOf(new("R17.2"))! with { Revision = 2, Status = RequirementStatus.Unresolved });
-        Assert.False(ApprovalGate.IsValidFor(approval, bytes, reopened, links, context, SessionSlice.Now));
+        Assert.False(ApprovalGate.IsValidFor(approval, bytes, reopened, context, SessionSlice.Now));
     }
 
     [Fact]
@@ -212,6 +223,8 @@ public sealed class RecordedSliceTests
             var r = Recordings.Load(name);
             Assert.Equal(PrimaryPrompt.Version, r.PromptVersion);
             Assert.StartsWith("http://127.0.0.1", r.Endpoint, StringComparison.Ordinal);
+            Assert.Equal("qwen3:14b", r.Model);
+            Assert.Equal(16384, r.ContextTokens);
         }
     }
 

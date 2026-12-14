@@ -191,8 +191,10 @@ public static class PrimaryPrompt
     }
 
     /// <summary>
-    /// Digest of everything that determines the primary's answer: version, messages, schema, sampling and model.
-    /// Replay fixtures store it so prompt drift fails loudly instead of replaying a stale answer.
+    /// Digest of the request Forum controls: prompt version, messages, generation schema, sampling and any model ID set
+    /// in the options. Endpoint-side settings (served model, reasoning switch, context window) are not part of it; replay
+    /// fixtures record them beside the digest. Replay uses the digest so prompt drift fails loudly instead of replaying a
+    /// stale answer.
     /// </summary>
     public static string Digest(IEnumerable<ChatMessage> messages, ChatOptions? options)
     {

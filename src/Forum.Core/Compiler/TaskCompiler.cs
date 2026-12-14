@@ -67,7 +67,7 @@ public sealed class TaskCompiler(IChatClient primary, TimeProvider time)
             proposal = null;
         }
 
-        if (proposal is null)
+        if (proposal is null || HasNullElements(proposal))
         {
             diagnostics.Add(Error(CompilerDiagnosticCodes.ProposalInvalid, "/", "The primary answer is not a proposal matching the generation schema."));
             return new(null, null, [], [.. diagnostics], exchange);
@@ -88,6 +88,17 @@ public sealed class TaskCompiler(IChatClient primary, TimeProvider time)
             new(null, null, [], [.. diagnostics, Error(code, "/", message)], null);
     }
 
+    /// <summary>Nullable annotations do not cover generic element types, so null list elements are rejected here.</summary>
+    private static bool HasNullElements(Proposal p) =>
+        p.Plan.Tasks.Any(t => t is null || t.RequirementIds.Any(id => id is null))
+        || p.MissingFacts.Any(f => f is null)
+        || p.Task.Constraints.Any(c => c is null)
+        || p.Task.Interfaces.Any(i => i is null)
+        || p.Task.Reads.Any(r => r is null)
+        || p.Task.Requirements.Any(r => r is null || r.RequirementIds.Any(id => id is null))
+        || p.Task.Changes.Any(c => c is null)
+        || p.Task.Criteria.Any(c => c is null || c.Evidence.Any(e => e is null) || c.RequirementIds.Any(id => id is null));
+
     private static void CheckScope(CompileRequest request, List<CompilerDiagnostic> diagnostics)
     {
         foreach (var id in request.Scope)
@@ -101,9 +112,15 @@ public sealed class TaskCompiler(IChatClient primary, TimeProvider time)
             {
                 diagnostics.Add(Error(CompilerDiagnosticCodes.MissingFact, "/scope/" + id, "A selected requirement is unresolved; its owner must decide the missing value before the task can be sealed."));
             }
-            else if (current.Status == RequirementStatus.Proposed && current.Priority >= RequirementPriority.High)
+            else if (current.Status == RequirementStatus.Deferred)
             {
-                diagnostics.Add(Error(CompilerDiagnosticCodes.RequirementUnresolved, "/scope/" + id, "A selected high or critical requirement is still proposed; its owner must accept it."));
+                diagnostics.Add(Error(CompilerDiagnosticCodes.RequirementUnresolved, "/scope/" + id, "A selected requirement is deferred by its owner; it stays visible but is not delegated."));
+            }
+            else if (current.Status == RequirementStatus.Proposed)
+            {
+                diagnostics.Add(current.Priority >= RequirementPriority.High
+                    ? Error(CompilerDiagnosticCodes.RequirementUnresolved, "/scope/" + id, "A selected high or critical requirement is still proposed; its owner must accept it.")
+                    : new(CompilerDiagnosticCodes.RequirementUnresolved, DiagnosticSeverity.Warning, "/scope/" + id, "A selected requirement is still proposed; it is drafted but remains visibly unresolved."));
             }
         }
     }

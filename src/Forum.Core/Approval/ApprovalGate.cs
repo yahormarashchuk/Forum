@@ -1,4 +1,7 @@
+using System.Collections.Immutable;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Forum.Core.Ledger;
 using Forum.Protocol;
 
@@ -37,7 +40,8 @@ public static class LedgerDiagnosticCodes
 /// <summary>
 /// Decides whether exact packet bytes may be approved, issues approvals bound to those bytes and checks
 /// whether an approval still holds at dispatch. It reads the private ledger but never changes the packet.
-/// The caller supplies the task's complete trace links; F04 makes the compiler their owner.
+/// The compiler (PacketProjector) owns the trace links offered for approval; the approval stores the approved set
+/// and binds its digest, so later checks use only that set.
 /// </summary>
 public static class ApprovalGate
 {
@@ -104,7 +108,7 @@ public static class ApprovalGate
 
         foreach (var criterion in criteria.Where(c => !traced.Contains(c)).Order(StringComparer.Ordinal))
         {
-            findings.Add(new(LedgerDiagnosticCodes.UntracedCriterion, DiagnosticSeverity.Warning, null, criterion, "Criterion has no requirement trace."));
+            Error(LedgerDiagnosticCodes.UntracedCriterion, null, criterion, "Criterion has no requirement trace; every criterion must trace to a current requirement.");
         }
 
         return new(packet, parsed.Digest, parsed.Diagnostics, findings);
@@ -129,7 +133,8 @@ public static class ApprovalGate
             throw new InvalidOperationException("Packet cannot be approved: " + string.Join(", ", codes.Distinct()));
         }
 
-        return new(Bind(result.Packet!, result.Digest!, context), approverId, now);
+        var links = TaskLinks(result.Packet!, traceLinks);
+        return new(Bind(result.Packet!, result.Digest!, context, links), approverId, now, links);
     }
 
     /// <summary>
@@ -140,7 +145,6 @@ public static class ApprovalGate
         PacketApproval approval,
         ReadOnlySpan<byte> packetBytes,
         RequirementLedger ledger,
-        IEnumerable<TraceLink> traceLinks,
         DispatchContext context,
         DateTimeOffset now)
     {
@@ -151,16 +155,59 @@ public static class ApprovalGate
             return false;
         }
 
-        var result = Evaluate(packetBytes, ledger, traceLinks, approval.ApprovedAt);
-        return result.CanApprove && Bind(result.Packet!, result.Digest!, context) == approval.Binding;
+        var result = Evaluate(packetBytes, ledger, approval.TraceLinks, approval.ApprovedAt);
+        return result.CanApprove && Bind(result.Packet!, result.Digest!, context, TaskLinks(result.Packet!, approval.TraceLinks)) == approval.Binding;
     }
 
     private static DateTimeOffset ExpiryOf(SealedPacket packet) =>
         DateTimeOffset.ParseExact(packet.ExpiresAt, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
-    private static ApprovalBinding Bind(SealedPacket packet, string digest, DispatchContext context) =>
+    private static ApprovalBinding Bind(SealedPacket packet, string digest, DispatchContext context, ImmutableArray<TraceLink> links) =>
         new(digest, packet.TaskId, packet.Revision, packet.Destination.Agent, packet.Destination.Mode,
             context.CliVersion, context.NativeProfileDigest, context.ToolGrantsDigest, context.UsageMode,
-            context.VerifierRecipeId, ExpiryOf(packet));
+            context.VerifierRecipeId, TraceLinksDigest(links), ExpiryOf(packet));
+
+    /// <summary>The links for this packet's task revision, deduplicated in canonical order.</summary>
+    private static ImmutableArray<TraceLink> TaskLinks(SealedPacket packet, IEnumerable<TraceLink> links)
+    {
+        var task = new TaskRevisionRef(packet.TaskId, packet.Revision);
+        return [.. links.Where(l => l.Task == task).Distinct()
+            .OrderBy(l => l.Requirement.Id.Value, StringComparer.Ordinal).ThenBy(l => l.Requirement.Revision)
+            .ThenBy(l => l.CriterionId, StringComparer.Ordinal).ThenBy(l => l.EvidenceId, StringComparer.Ordinal)];
+    }
+
+    /// <summary>Digest of a canonical JSON array of the links (injective for any string content).</summary>
+    public static string TraceLinksDigest(ImmutableArray<TraceLink> links)
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartArray();
+            json.WriteStringValue("forum-trace-links-v1");
+            foreach (var l in links)
+            {
+                json.WriteStartArray();
+                json.WriteStringValue(l.Requirement.Id.Value);
+                json.WriteNumberValue(l.Requirement.Revision);
+                json.WriteStringValue(l.Task.TaskId);
+                json.WriteNumberValue(l.Task.Revision);
+                json.WriteStringValue(l.CriterionId);
+                if (l.EvidenceId is null)
+                {
+                    json.WriteNullValue();
+                }
+                else
+                {
+                    json.WriteStringValue(l.EvidenceId);
+                }
+
+                json.WriteEndArray();
+            }
+
+            json.WriteEndArray();
+        }
+
+        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(buffer.ToArray()));
+    }
 }

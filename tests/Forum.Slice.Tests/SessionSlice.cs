@@ -122,9 +122,9 @@ internal static class SessionSlice
 
     /// <summary>All requirements accepted; R18.1 states the owner-chosen deadline values.</summary>
     public static RequirementLedger Ledger() => RequirementLedger.Empty
-        .Add(Req("R17.2", RequirementPriority.Critical, RequirementStatus.Accepted, ExposureClass.ReviewRequired,
+        .Add(Req("R17.2", RequirementPriority.Critical, RequirementStatus.Accepted, ExposureClass.Exportable,
             "An authenticated account can renew a session only for its own tenant. The caller's trusted tenant context is authoritative and a submitted tenant ID is untrusted. A tenant mismatch is denied with the existing Denied result and leaves the stored session unchanged."))
-        .Add(Req("R18.1", RequirementPriority.Critical, RequirementStatus.Accepted, ExposureClass.ReviewRequired,
+        .Add(Req("R18.1", RequirementPriority.Critical, RequirementStatus.Accepted, ExposureClass.Exportable,
             "Renewal at or after the idle deadline (stored expiry) or the absolute deadline (creation time plus 8 hours) returns Expired and stores nothing. Otherwise the new expiry is the earlier of now plus 30 minutes and creation plus 8 hours, using UTC time from the injected clock."))
         .Add(Req("R20.1", RequirementPriority.High, RequirementStatus.Accepted, ExposureClass.Exportable,
             "Concurrent renewals of one session use the store's expected-version replace so exactly one succeeds; the loser returns Conflict."))
@@ -138,7 +138,7 @@ internal static class SessionSlice
             "Consider a loyalty discount on invoices for long-standing admin portal tenants."));
 
     /// <summary>The owner has not chosen the absolute deadline: R18.1 revision 2 is unresolved.</summary>
-    public static RequirementLedger LedgerWithMissingDeadline() => Ledger().Supersede(Req("R18.1", RequirementPriority.Critical, RequirementStatus.Unresolved, ExposureClass.ReviewRequired,
+    public static RequirementLedger LedgerWithMissingDeadline() => Ledger().Supersede(Req("R18.1", RequirementPriority.Critical, RequirementStatus.Unresolved, ExposureClass.Exportable,
         "Renewal must respect an absolute session deadline. The owner has not yet chosen the maximum session lifetime or whether idle renewal may extend past it.", revision: 2));
 
     public static CompileRequest Request(RequirementLedger? ledger = null, SourceCatalog? catalog = null, ExportGrant? grant = null) =>

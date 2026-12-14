@@ -45,7 +45,7 @@ public sealed class CompilerRuleTests
         var result = await Compile(Proposal());
         Assert.True(result.IsReady, string.Join(",", Codes(result.Diagnostics)));
 
-        var projection = PacketProjector.Project(result.Draft!, SessionSlice.Request(), SessionSlice.Host);
+        var projection = PacketProjector.Project(result, SessionSlice.Request(), SessionSlice.Host);
         Assert.True(projection.IsSealed, string.Join(",", Codes(projection.Diagnostics)));
         var packet = projection.Packet!;
         Assert.Equal("t-81", packet.TaskId);
@@ -68,7 +68,7 @@ public sealed class CompilerRuleTests
             ]
             """);
         var result = await Compile(proposal);
-        var packet = PacketProjector.Project(result.Draft!, SessionSlice.Request(), SessionSlice.Host).Packet!;
+        var packet = PacketProjector.Project(result, SessionSlice.Request(), SessionSlice.Host).Packet!;
 
         var ledger = SessionSlice.Ledger();
         Assert.Equal(
@@ -77,6 +77,73 @@ public sealed class CompilerRuleTests
         Assert.Equal(["Q1", "Q2", "Q3"], packet.Requirements.Select(r => r.Id));
         Assert.Equal(RequirementKind.NonFunctional, packet.Requirements[2].Kind);
         Assert.Contains("submitted tenant ID is untrusted", packet.Requirements[0].Statement, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReviewRequiredCriticalTextIsNeverCopiedVerbatim()
+    {
+        var ledger = SessionSlice.Ledger();
+        ledger = ledger.Supersede(ledger.CurrentOf(new("R17.2"))! with { Revision = 2, Exposure = Forum.Core.Ledger.ExposureClass.ReviewRequired });
+        var request = SessionSlice.Request(ledger);
+        var result = await Compile(Proposal(), request);
+        var projection = PacketProjector.Project(result, request, SessionSlice.Host);
+
+        var statements = projection.Packet!.Requirements.Select(r => r.Statement).ToArray();
+        Assert.DoesNotContain(ledger.CurrentOf(new("R17.2"))!.NormativeText, statements);
+        Assert.Contains("Deny renewal when the session belongs to another tenant, leaving it unchanged.", statements);
+        Assert.Contains(ledger.CurrentOf(new("R18.1"))!.NormativeText, statements);
+        Assert.Equal(["R18.1"], projection.LedgerTextExported.Select(r => r.Id.Value));
+    }
+
+    [Fact]
+    public async Task ANotReadyCompileCannotBeProjected()
+    {
+        var proposal = Proposal();
+        proposal["task"]!["criteria"]![0]!["requirementIds"] = new JsonArray("R31.4");
+        var result = await Compile(proposal);
+        Assert.False(result.IsReady);
+        Assert.Throws<ArgumentException>(() => PacketProjector.Project(result, SessionSlice.Request(), SessionSlice.Host));
+    }
+
+    [Theory]
+    [InlineData("constraints")]
+    [InlineData("interfaces")]
+    [InlineData("reads")]
+    public async Task NullListElementsAreRejected(string field)
+    {
+        var proposal = Proposal();
+        proposal["task"]![field]!.AsArray().Add(null);
+        var result = await Compile(proposal);
+        Assert.Contains(CompilerDiagnosticCodes.ProposalInvalid, Codes(result.Diagnostics));
+        Assert.Null(result.Draft);
+    }
+
+    [Fact]
+    public async Task NullEvidenceIsRejected()
+    {
+        var proposal = Proposal();
+        proposal["task"]!["criteria"]![0]!["evidence"]!.AsArray().Add(null);
+        Assert.Contains(CompilerDiagnosticCodes.ProposalInvalid, Codes((await Compile(proposal)).Diagnostics));
+    }
+
+    [Fact]
+    public async Task ADeferredSelectedRequirementBlocks()
+    {
+        var ledger = SessionSlice.Ledger();
+        ledger = ledger.Supersede(ledger.CurrentOf(new("R22.3"))! with { Revision = 2, Status = Forum.Core.Ledger.RequirementStatus.Deferred });
+        var result = await Compile(Proposal(), SessionSlice.Request(ledger));
+        Assert.Contains(result.Diagnostics, d => d.Code == CompilerDiagnosticCodes.RequirementUnresolved && d.Field == "/scope/R22.3" && d.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public async Task AShortExplicitPrivateMarkerIsStillChecked()
+    {
+        var proposal = Proposal();
+        proposal["task"]!["completion"] = "Report results to Acme.";
+        var request = SessionSlice.Request() with { PrivateMarkers = ["Acme"] };
+        var result = await Compile(proposal, request);
+        var projection = PacketProjector.Project(result, request, SessionSlice.Host);
+        Assert.Contains(projection.Diagnostics, d => d.Code == CompilerDiagnosticCodes.PrivateMarker && d.Field == "/completion");
     }
 
     [Fact]
@@ -154,7 +221,7 @@ public sealed class CompilerRuleTests
         proposal["task"]!["reads"] = new JsonArray("Sessions/Renewal.cs", "Config/appsettings.Development.json", "Billing/InvoiceExporter.cs");
         proposal["task"]!["changes"]!.AsArray().Add(new JsonObject { ["path"] = "Billing/InvoiceExporter.cs", ["operation"] = "modify" });
         var result = await Compile(proposal);
-        var projection = PacketProjector.Project(result.Draft!, SessionSlice.Request(), SessionSlice.Host);
+        var projection = PacketProjector.Project(result, SessionSlice.Request(), SessionSlice.Host);
         Assert.Equal(2, projection.Diagnostics.Count(d => d.Code == CompilerDiagnosticCodes.ExportDenied && d.Severity == DiagnosticSeverity.Warning));
         Assert.Contains(projection.Diagnostics, d => d.Code == CompilerDiagnosticCodes.WriteDenied && d.Severity == DiagnosticSeverity.Error);
         Assert.False(projection.IsSealed);
@@ -166,7 +233,7 @@ public sealed class CompilerRuleTests
         var proposal = Proposal();
         proposal["task"]!["interfaces"]!.AsArray().Add("IAuditSink");
         var result = await Compile(proposal);
-        var projection = PacketProjector.Project(result.Draft!, SessionSlice.Request(), SessionSlice.Host);
+        var projection = PacketProjector.Project(result, SessionSlice.Request(), SessionSlice.Host);
         Assert.Contains(projection.Diagnostics, d => d.Code == CompilerDiagnosticCodes.ContractMissing);
     }
 
@@ -180,7 +247,7 @@ public sealed class CompilerRuleTests
         var proposal = Proposal();
         proposal["task"]![field] = text;
         var result = await Compile(proposal);
-        var projection = PacketProjector.Project(result.Draft!, SessionSlice.Request(), SessionSlice.Host);
+        var projection = PacketProjector.Project(result, SessionSlice.Request(), SessionSlice.Host);
         Assert.Contains(projection.Diagnostics, d => d.Code == CompilerDiagnosticCodes.PrivateMarker && d.Field == "/" + field);
         Assert.False(projection.IsSealed);
         Assert.True(projection.Bytes.IsEmpty);
@@ -192,7 +259,7 @@ public sealed class CompilerRuleTests
         var proposal = Proposal();
         proposal["task"]!["constraints"]!.AsArray().Add("The customer CSV export includes each contract's renewal date for Northwind Billing.");
         var result = await Compile(proposal);
-        var projection = PacketProjector.Project(result.Draft!, SessionSlice.Request(), SessionSlice.Host);
+        var projection = PacketProjector.Project(result, SessionSlice.Request(), SessionSlice.Host);
         Assert.Contains(projection.Diagnostics, d => d.Code == CompilerDiagnosticCodes.PrivateMarker && d.Field == "/constraints/2");
     }
 

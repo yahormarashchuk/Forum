@@ -52,13 +52,14 @@ internal static class SliceRun
             return new(request, compile, null, null, null, journal, wall);
         }
 
-        var projection = PacketProjector.Project(compile.Draft!, request, host);
+        var projection = PacketProjector.Project(compile, request, host);
         journal = journal.Append(at, JournalEventKind.Projected, host.TaskId, host.Revision, projection.Digest, new Dictionary<string, string>
         {
             ["packet.bytes"] = Num(projection.Bytes.Length),
             ["packet.inputFiles"] = Num(projection.Packet?.InputFiles.Count),
             ["packet.inputFileBytes"] = Num(projection.Packet?.InputFiles.Sum(f => f.Size)),
             ["packet.traceLinks"] = Num(projection.TraceLinks.Length),
+            ["projection.ledgerText"] = projection.LedgerTextExported.IsEmpty ? "none" : string.Join(",", projection.LedgerTextExported.Select(r => r.Id.Value + "@" + r.Revision.ToString(CultureInfo.InvariantCulture))),
             ["projection.sealed"] = projection.IsSealed ? "true" : "false",
             ["projection.diagnostics"] = Codes(projection.Diagnostics),
         });
@@ -89,6 +90,8 @@ internal static class SliceRun
         var approval = ApprovalGate.Approve(bytes, request.Ledger, projection.TraceLinks, context, "owner-synthetic", at);
         journal = journal.Append(at, JournalEventKind.Approved, host.TaskId, host.Revision, projection.Digest, new Dictionary<string, string>
         {
+            ["approval.approver"] = approval.ApproverId,
+            ["approval.traceLinksDigest"] = approval.Binding.TraceLinksDigest,
             ["approval.agent"] = approval.Binding.Agent.ToString(),
             ["approval.mode"] = approval.Binding.Mode.ToString(),
             ["approval.cliVersion"] = approval.Binding.CliVersion,

@@ -4,7 +4,7 @@ model qwen3:14b
 inputTokens 1437
 outputTokens 1107
 primaryLatencyMs 0.0
-compileWallMs 0.9
+compileWallMs 1.0
 requestBytes 5701
 responseBytes 5019
 ready False

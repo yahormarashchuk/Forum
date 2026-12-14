@@ -11,7 +11,8 @@ public sealed record ProjectionResult(
     ImmutableArray<byte> Bytes,
     string? Digest,
     ImmutableArray<TraceLink> TraceLinks,
-    ImmutableArray<CompilerDiagnostic> Diagnostics)
+    ImmutableArray<CompilerDiagnostic> Diagnostics,
+    ImmutableArray<RequirementRevisionRef> LedgerTextExported)
 {
     public bool IsSealed => Packet is not null && !Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
 }
@@ -23,11 +24,18 @@ public sealed record ProjectionResult(
 /// </summary>
 public static partial class PacketProjector
 {
-    public static ProjectionResult Project(TaskDraft draft, CompileRequest request, HostAssignment host)
+    /// <summary>Projects a ready compile result. A draft with blocking diagnostics is never projected.</summary>
+    public static ProjectionResult Project(CompileResult compiled, CompileRequest request, HostAssignment host)
     {
-        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(compiled);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(host);
+        if (!compiled.IsReady)
+        {
+            throw new ArgumentException("Only a ready compile result can be projected.", nameof(compiled));
+        }
+
+        var draft = compiled.Draft!;
         var diagnostics = new List<CompilerDiagnostic>();
         var grant = request.Grant;
         var catalog = request.Catalog;
@@ -96,7 +104,7 @@ public static partial class PacketProjector
         }
 
         var inputFiles = inputPaths.Select(p => catalog.FindFile(p)!).Select(f => new InputFile { Path = f.Path, Size = f.Size, Digest = f.Digest }).ToList();
-        var requirements = PublicRequirements(draft, request);
+        var (requirements, ledgerText) = PublicRequirements(draft, request);
 
         var task = new TaskRevisionRef(host.TaskId, host.Revision);
         var links = ImmutableArray.CreateBuilder<TraceLink>();
@@ -140,25 +148,27 @@ public static partial class PacketProjector
 
         if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
         {
-            return new(null, [], null, links.ToImmutable(), [.. diagnostics]);
+            return new(null, [], null, links.ToImmutable(), [.. diagnostics], ledgerText);
         }
 
         var bytes = PacketCodec.Encode(packet);
-        return new(packet, [.. bytes], PacketCodec.Digest(bytes), links.ToImmutable(), [.. diagnostics]);
+        return new(packet, [.. bytes], PacketCodec.Digest(bytes), links.ToImmutable(), [.. diagnostics], ledgerText);
     }
 
     /// <summary>
-    /// Critical obligations are not left to paraphrase: for each accepted, exportable, critical in-scope requirement the
-    /// packet carries the user-approved ledger text itself (TASK-COMPILER.md pass 2 "preserve exceptions, negation,
-    /// trust boundary"). Model statements that only restate such requirements are superseded; other model statements
-    /// follow in draft order. Exposure still governs: a private critical requirement is never projected.
+    /// Critical obligations are not left to paraphrase where the owner allows restatement: for each accepted, critical,
+    /// in-scope requirement whose exposure is Exportable ("may be restated in a public packet once approved") the packet
+    /// carries the user-approved ledger text itself (TASK-COMPILER.md pass 2 "preserve exceptions, negation, trust
+    /// boundary"). Model statements that only restate such requirements are superseded; other model statements follow in
+    /// draft order. ReviewRequired text is only ever paraphrased by the draft and reviewed in the preview; Private text
+    /// is never projected.
     /// </summary>
-    private static List<PublicRequirement> PublicRequirements(TaskDraft draft, CompileRequest request)
+    private static (List<PublicRequirement> Requirements, ImmutableArray<RequirementRevisionRef> LedgerText) PublicRequirements(TaskDraft draft, CompileRequest request)
     {
         var critical = request.Scope.Distinct()
             .Select(request.Ledger.CurrentOf)
             .OfType<RequirementRevision>()
-            .Where(r => r is { Priority: RequirementPriority.Critical, Status: RequirementStatus.Accepted } && r.Exposure != ExposureClass.Private)
+            .Where(r => r is { Priority: RequirementPriority.Critical, Status: RequirementStatus.Accepted, Exposure: ExposureClass.Exportable })
             .OrderBy(r => r.Id.Value, StringComparer.Ordinal)
             .ToList();
         var criticalIds = critical.Select(r => r.Id).ToHashSet();
@@ -169,12 +179,13 @@ public static partial class PacketProjector
             .Concat(draft.Requirements
                 .Where(d => d.Sources.IsEmpty || !d.Sources.All(s => criticalIds.Contains(s.Id)))
                 .Select(d => (d.Kind, d.Statement)));
-        return [.. statements.Select((r, i) => new PublicRequirement
+        List<PublicRequirement> requirements = [.. statements.Select((r, i) => new PublicRequirement
         {
             Id = "Q" + (i + 1).ToString(CultureInfo.InvariantCulture),
             Kind = r.Kind,
             Statement = r.Statement,
         })];
+        return (requirements, [.. critical.Select(r => r.Ref)]);
     }
 
     /// <summary>
@@ -184,10 +195,11 @@ public static partial class PacketProjector
     private static void ScanForPrivateMarkers(SealedPacket packet, CompileRequest request, List<CompilerDiagnostic> diagnostics)
     {
         var scope = request.Scope.ToHashSet();
-        var phrases = request.PrivateMarkers
-            .Concat(request.Ledger.Current.Select(r => r.Rationale).OfType<string>())
-            .Concat(request.Ledger.Current.Where(r => r.Exposure == ExposureClass.Private || !scope.Contains(r.Id)).Select(r => r.NormativeText))
-            .Where(p => p.Length >= 8)
+        // Explicit markers count at any length; the length floor only keeps short ledger fragments from matching noise.
+        var phrases = request.PrivateMarkers.Where(p => p.Length > 0)
+            .Concat(request.Ledger.Current.Select(r => r.Rationale).OfType<string>()
+                .Concat(request.Ledger.Current.Where(r => r.Exposure == ExposureClass.Private || !scope.Contains(r.Id)).Select(r => r.NormativeText))
+                .Where(p => p.Length >= 8))
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var ids = request.Ledger.Current.Select(r => r.Id.Value).ToList();
@@ -195,7 +207,7 @@ public static partial class PacketProjector
         foreach (var (field, text) in PublicStrings(packet))
         {
             if (phrases.Any(p => text.Contains(p, StringComparison.OrdinalIgnoreCase))
-                || ids.Any(id => Regex.IsMatch(text, @"(?<![A-Za-z0-9.])" + Regex.Escape(id) + @"(?![A-Za-z0-9]|\.[0-9])", RegexOptions.CultureInvariant)))
+                || ids.Any(id => Regex.IsMatch(text, @"(?<![A-Za-z0-9.])" + Regex.Escape(id) + @"(?![A-Za-z0-9]|\.[0-9])", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)))
             {
                 diagnostics.Add(Error(CompilerDiagnosticCodes.PrivateMarker, field, "Public text contains private ledger material."));
             }

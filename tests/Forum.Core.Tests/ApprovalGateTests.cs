@@ -24,8 +24,8 @@ public sealed class ApprovalGateTests
 
     private static bool Valid(PacketApproval approval, byte[] packet, DispatchContext context, DateTimeOffset at)
     {
-        var (ledger, links) = LedgerFixtures.Accepted();
-        return ApprovalGate.IsValidFor(approval, packet, ledger, links, context, at);
+        var (ledger, _) = LedgerFixtures.Accepted();
+        return ApprovalGate.IsValidFor(approval, packet, ledger, context, at);
     }
 
     [Fact]
@@ -95,13 +95,13 @@ public sealed class ApprovalGateTests
     }
 
     [Fact]
-    public void UntracedCriterionIsAVisibleWarning()
+    public void AnUntracedCriterionBlocksApproval()
     {
         var (ledger, links) = LedgerFixtures.Accepted();
 
         var result = Evaluate(Packet, ledger, links.Take(1));
 
-        Assert.True(result.CanApprove);
+        Assert.False(result.CanApprove);
         Assert.Equal(LedgerDiagnosticCodes.UntracedCriterion, Assert.Single(result.LedgerDiagnostics).Code);
     }
 
@@ -211,7 +211,19 @@ public sealed class ApprovalGateTests
         var (ledger, links) = LedgerFixtures.Accepted();
         var reopened = ledger.Supersede(LedgerFixtures.Requirement("R17", RequirementPriority.Critical, RequirementStatus.Unresolved, revision: 2));
 
-        Assert.True(ApprovalGate.IsValidFor(approval, Packet, ledger, links, Context, Now));
-        Assert.False(ApprovalGate.IsValidFor(approval, Packet, reopened, links, Context, Now));
+        Assert.True(ApprovalGate.IsValidFor(approval, Packet, ledger, Context, Now));
+        Assert.False(ApprovalGate.IsValidFor(approval, Packet, reopened, Context, Now));
+    }
+
+    [Fact]
+    public void TheApprovalKeepsItsOwnTraceLinksAndDetectsEdits()
+    {
+        var approval = ApproveReference();
+        var (ledger, links) = LedgerFixtures.Accepted();
+        Assert.Equal(links.Length, approval.TraceLinks.Length);
+        Assert.Equal(ApprovalGate.TraceLinksDigest(approval.TraceLinks), approval.Binding.TraceLinksDigest);
+
+        Assert.False(ApprovalGate.IsValidFor(approval with { TraceLinks = [] }, Packet, ledger, Context, Now));
+        Assert.False(ApprovalGate.IsValidFor(approval with { TraceLinks = [.. approval.TraceLinks.Skip(1)] }, Packet, ledger, Context, Now));
     }
 }

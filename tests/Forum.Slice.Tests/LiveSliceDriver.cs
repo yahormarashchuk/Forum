@@ -26,7 +26,8 @@ public sealed class LiveSliceDriver
         var origin = new Uri(endpoint!);
         var contextTokens = int.Parse(Environment.GetEnvironmentVariable("FORUM_PRIMARY_CONTEXT") ?? "16384", CultureInfo.InvariantCulture);
         using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(15) };
-        var capture = new CapturingChatClient(new OllamaChatClient(http, origin, model, think: false, contextTokens));
+        using var primary = new OllamaChatClient(origin, model, think: false, contextTokens, TimeSpan.FromMinutes(15));
+        var capture = new CapturingChatClient(primary);
         var request = @case == "golden" ? SessionSlice.Request() : SessionSlice.Request(SessionSlice.LedgerWithMissingDeadline());
 
         var outcome = await SliceRun.ExecuteAsync(capture, request, TestContext.Current.CancellationToken);
