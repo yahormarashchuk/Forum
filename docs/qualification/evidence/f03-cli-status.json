@@ -1,0 +1,139 @@
+{
+  "probe": "F03 CLI status",
+  "version": 1,
+  "generatedAtUtc": "2026-12-14T16:00:27Z",
+  "source": {
+    "commit": "aa9930c2e4751e2f92ef7c63731986334b4cb4c5",
+    "dirtyFiles": 1
+  },
+  "developmentShellOverridesPresent": [
+    "ANTHROPIC_BASE_URL"
+  ],
+  "claude": {
+    "version": "2.1.323 (Claude Code)",
+    "install": "native-installer",
+    "signature": {
+      "status": "Valid",
+      "signer": "Anthropic, PBC"
+    },
+    "binarySha256": "sha256:5064e6e0572dca86257363ca04d48653eef20ef27f1bd04b504ed7199ed3fd13",
+    "signedIn": {
+      "exitCode": 0,
+      "ms": 667,
+      "parsed": true,
+      "loggedIn": true,
+      "authMethod": "claude.ai",
+      "apiProvider": "firstParty",
+      "subscriptionType": "team",
+      "planTier": "other",
+      "storedClaudeAiLogin": true,
+      "loginExpiry": "future"
+    },
+    "signedOutFixture": {
+      "exitCode": 1,
+      "ms": 307,
+      "parsed": true,
+      "loggedIn": false,
+      "authMethod": "none",
+      "apiProvider": "firstParty",
+      "subscriptionType": null,
+      "planTier": null,
+      "storedClaudeAiLogin": null,
+      "loginExpiry": null
+    },
+    "candidateFlags": {
+      "--print": true,
+      "--output-format": true,
+      "--verbose": true,
+      "--safe-mode": true,
+      "--restricted": true,
+      "--strict-mcp-config": true,
+      "--mcp-config": true,
+      "--tools": true,
+      "--no-session-persistence": true,
+      "--model": true,
+      "--effort": true,
+      "--bare": true,
+      "--setting-sources": true,
+      "--permission-mode": true
+    }
+  },
+  "codex": {
+    "version": "codex-cli 0.163.0",
+    "install": "npm-global-native-binary",
+    "signature": {
+      "status": "Valid",
+      "signer": "OpenAI OpCo, LLC"
+    },
+    "binarySha256": "sha256:2692c8c7bb2cf8b0aefe638741fc90236f4b824c59578ce84994f9de58200993",
+    "signedIn": {
+      "exitCode": 0,
+      "ms": 36,
+      "mode": "chatgpt"
+    },
+    "signedOutFixture": {
+      "exitCode": 1,
+      "ms": 34,
+      "mode": "not-logged-in"
+    },
+    "doctor": {
+      "exitCode": 0,
+      "ms": 1600,
+      "parsed": true,
+      "authMode": "chatgpt",
+      "authStorageMode": "File",
+      "sandboxBackend": "elevated",
+      "sandboxProvisioning": "complete",
+      "filesystemSandbox": "restricted",
+      "networkSandbox": "restricted",
+      "deniedReadRestrictions": "false",
+      "approvalPolicy": "OnRequest",
+      "configuredMcpServers": "1",
+      "enabledFeatureFlags": "60",
+      "configScope": "invocation config, including cloud-managed policy",
+      "endpointProtection": "warning",
+      "checkStatuses": {
+        "app_server.status": "ok",
+        "auth.credentials": "ok",
+        "config.load": "ok",
+        "desktop.app.version": "ok",
+        "desktop.app_server.handshake": "ok",
+        "desktop.security.enforcement": "ok",
+        "git.environment": "ok",
+        "git.worktree.dev_drive": "ok",
+        "installation": "ok",
+        "mcp.config": "warning",
+        "network.env": "ok",
+        "network.provider_reachability": "ok",
+        "network.websocket_reachability": "ok",
+        "runtime.provenance": "ok",
+        "runtime.search": "ok",
+        "sandbox.filesystem_paths": "ok",
+        "sandbox.helpers": "ok",
+        "security.endpoint": "warning",
+        "state.paths": "ok",
+        "state.rollout_db_parity": "warning",
+        "system.disk": "ok",
+        "system.environment": "ok",
+        "terminal.env": "ok",
+        "terminal.title": "ok",
+        "updates.status": "ok"
+      }
+    },
+    "features": {
+      "prefer_mxc": "under development / false",
+      "windows_sandbox_service": "under development / false",
+      "elevated_windows_sandbox": "removed / false"
+    },
+    "candidateExecFlags": {
+      "--json": true,
+      "--ephemeral": true,
+      "--output-schema": true,
+      "--ignore-user-config": true,
+      "--cd": true,
+      "--sandbox": true,
+      "--permission-profile": false,
+      "--skip-git-repo-check": true
+    }
+  }
+}

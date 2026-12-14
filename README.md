@@ -16,7 +16,7 @@ Forum is a Windows-first desktop workspace for planning software with a primary 
 | What survives a restart and how are changes verified? | [Data model](docs/DATA-MODEL.md) and [durable execution and integration](docs/EXECUTION.md) |
 | Which interface is approved? | [Forma v0.2 translation and visual verification](docs/DESIGN.md) and [pending assets](design/README.md) |
 | How are engineering quality and performance judged? | [Test lanes](docs/TESTING.md), [compiler evaluation](docs/EVALUATION.md) and [performance measurement](docs/PERFORMANCE.md) |
-| Which claims have evidence today? | [Observed baseline](docs/READINESS.md) and [open qualification gates](planning/QUALIFICATION.md) |
+| Which claims have evidence today? | [Observed baseline](docs/READINESS.md), [open qualification gates](planning/QUALIFICATION.md) and [native Windows and CLI sign-in qualification](docs/qualification/F03-NATIVE-WINDOWS.md) |
 | What should be built first? | [Roadmap and first-tranche experiment](planning/ROADMAP.md), [backlog index and dependency graph](planning/BACKLOG.md) and [issue specifications](planning/issues.json) |
 | How is the solution built, checked and kept consistent? | [Engineering conventions](docs/CONVENTIONS.md) and [third-party notices](THIRD-PARTY-NOTICES.md) |
 | How does the lead publish, select work, review and resume? | [GitHub initialization](planning/GITHUB-INITIALIZATION.md), [implementation loop and recovery](planning/IMPLEMENTATION.md), [development workflow](docs/DEVELOPMENT-WORKFLOW.md) and [definition of done](planning/DEFINITION-OF-DONE.md) |

@@ -69,6 +69,13 @@ jobs:
           dotnet test --solution Forum.slnx -c Release --no-build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "seconds=$([math]::Round($sw.Elapsed.TotalSeconds, 1))" >> $env:GITHUB_OUTPUT
+      - name: Qualification tools compile
+        shell: pwsh
+        run: |
+          dotnet build tools/qualification/NativeAccessProbe.cs -c Release -p:ContinuousIntegrationBuild=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check tools/qualification/cli-status.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Baseline summary
         if: success()
         shell: pwsh

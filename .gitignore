@@ -14,3 +14,6 @@ TestResults/
 
 # Local Claude Code settings stay on the developer machine
 .claude/settings.local.json
+
+# F03 native probe scratch directories (removed by the probe)
+.forum-f03-*/
