@@ -1,7 +1,11 @@
 {
   "probe": "F03 CLI status",
   "version": 1,
-  "generatedAtUtc": "2026-12-14T15:43:26Z",
+  "generatedAtUtc": "2026-12-14T16:00:27Z",
+  "source": {
+    "commit": "aa9930c2e4751e2f92ef7c63731986334b4cb4c5",
+    "dirtyFiles": 1
+  },
   "developmentShellOverridesPresent": [
     "ANTHROPIC_BASE_URL"
   ],
@@ -15,7 +19,7 @@
     "binarySha256": "sha256:5064e6e0572dca86257363ca04d48653eef20ef27f1bd04b504ed7199ed3fd13",
     "signedIn": {
       "exitCode": 0,
-      "ms": 241,
+      "ms": 667,
       "parsed": true,
       "loggedIn": true,
       "authMethod": "claude.ai",
@@ -27,7 +31,7 @@
     },
     "signedOutFixture": {
       "exitCode": 1,
-      "ms": 313,
+      "ms": 307,
       "parsed": true,
       "loggedIn": false,
       "authMethod": "none",
@@ -69,12 +73,12 @@
     },
     "signedOutFixture": {
       "exitCode": 1,
-      "ms": 37,
+      "ms": 34,
       "mode": "not-logged-in"
     },
     "doctor": {
       "exitCode": 0,
-      "ms": 2329,
+      "ms": 1600,
       "parsed": true,
       "authMode": "chatgpt",
       "authStorageMode": "File",
@@ -131,6 +135,5 @@
       "--permission-profile": false,
       "--skip-git-repo-check": true
     }
-  },
-  "sourceSha": "1d9838ce940d58d8bb13223a8466480aa16a4077"
+  }
 }
