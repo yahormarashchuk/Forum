@@ -1,0 +1,15 @@
+driver replay
+case golden
+model qwen3:14b
+inputTokens 1468
+outputTokens 1079
+primaryLatencyMs 0.0
+compileWallMs 0.6
+requestBytes 5820
+responseBytes 4850
+ready True
+sealed True
+packetBytes 5006
+approved True
+compileDiagnostics 
+projectionDiagnostics 

@@ -124,7 +124,10 @@
         }
       },
       "forum.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "[10.11.1, )"
+        }
       },
       "forum.desktop": {
         "type": "Project",
@@ -140,10 +143,13 @@
         }
       },
       "forum.worker": {
-        "type": "Project",
-        "dependencies": {
-          "Forum.Core": "[1.0.0, )"
-        }
+        "type": "Project"
+      },
+      "Microsoft.Extensions.AI.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.11.1, )",
+        "resolved": "10.11.1",
+        "contentHash": "LcfA+SF7/GYZcI/XIC6WW17g7xytFvMQOzlBvbK5rvcltQKYXqnX47WaE/tvFqNm2GQtqhWnG/EkJC+T5PBKMw=="
       }
     }
   }
