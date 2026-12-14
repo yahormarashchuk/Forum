@@ -11,7 +11,7 @@ Forum is a Windows-first desktop workspace for planning software with a primary 
 | What must Forum deliver? | [Product](docs/PRODUCT.md) and [approved decision register](docs/adr/DECISIONS.md) |
 | What runs in which process or project? | [Architecture and interfaces](docs/ARCHITECTURE.md) and [technology evidence](docs/TECHNOLOGY.md) |
 | How does private intent become an independent assignment? | [Task Compiler](docs/TASK-COMPILER.md) and [delegation protocol with worked exchange](docs/DELEGATION-PROTOCOL.md) |
-| Which data and operations can cross the boundary? | [Context isolation and native profile admission](docs/CONTEXT-ISOLATION.md) and [threat model](docs/SECURITY.md) |
+| Which data and operations can cross the boundary? | [Context isolation and native profile admission](docs/CONTEXT-ISOLATION.md), [threat model](docs/SECURITY.md) and [public protocol v1](docs/PROTOCOL-V1.md) |
 | How do models, Skills and local source retrieval work? | [Primary inference](docs/LLM-INTEGRATION.md), [workspace and Skills](docs/WORKSPACE.md) and [coding-agent adapters](docs/CODING-AGENTS.md) |
 | What survives a restart and how are changes verified? | [Data model](docs/DATA-MODEL.md) and [durable execution and integration](docs/EXECUTION.md) |
 | Which interface is approved? | [Forma v0.2 translation and visual verification](docs/DESIGN.md) and [pending assets](design/README.md) |

@@ -4,5 +4,10 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>Forum.Worker</RootNamespace>
+    <!-- Only source-generated protocol metadata may serialize; no reflection fallback for arbitrary objects. -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Protocol\**\*.cs" LinkBase="Protocol" />
+  </ItemGroup>
 </Project>

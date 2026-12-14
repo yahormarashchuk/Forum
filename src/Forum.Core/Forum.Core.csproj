@@ -3,4 +3,8 @@
   <PropertyGroup>
     <RootNamespace>Forum.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Public protocol v1, shared as source with Forum.Worker (ADR 001). -->
+    <Compile Include="..\Protocol\**\*.cs" LinkBase="Protocol" />
+  </ItemGroup>
 </Project>

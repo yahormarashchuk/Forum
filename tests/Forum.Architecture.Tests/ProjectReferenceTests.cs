@@ -11,6 +11,7 @@ public sealed class ProjectReferenceTests
         "src/Forum.Platform/Forum.Platform.csproj",
         "src/Forum.Worker/Forum.Worker.csproj",
         "tests/Forum.Architecture.Tests/Forum.Architecture.Tests.csproj",
+        "tests/Forum.Core.Tests/Forum.Core.Tests.csproj",
     ];
 
     public static TheoryData<string> Projects => [.. ArchitectureRules.AllowedProjectReferences.Keys.Order(StringComparer.Ordinal)];
@@ -63,9 +64,18 @@ public sealed class ProjectReferenceTests
     [MemberData(nameof(Projects))]
     public void ProjectsCompileOnlyTheirOwnSources(string project)
     {
-        // Linking another project's source would bypass every reference check. An approved shared
-        // protocol path (ADR 001, F05) must be added here explicitly through review.
-        Assert.Empty(RepositoryLayout.ItemsOutsideProject(project));
+        // Linking another project's source would bypass every reference check. The only approved shared
+        // source is the public protocol (ADR 001), linked by Core and Worker with exactly this include.
+        var outside = RepositoryLayout.ItemsOutsideProject(project);
+        var allowed = ArchitectureRules.SharedProtocolLinks.Contains(project) ? [ArchitectureRules.ProtocolInclude] : Array.Empty<string>();
+        Assert.Equal(allowed, outside);
+    }
+
+    [Fact]
+    public void WorkerSerializesOnlyThroughSourceGeneratedProtocolMetadata()
+    {
+        var config = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Forum.Worker.runtimeconfig.json"));
+        Assert.Contains("\"System.Text.Json.JsonSerializer.IsReflectionEnabledByDefault\": false", config, StringComparison.Ordinal);
     }
 
     [Fact]
