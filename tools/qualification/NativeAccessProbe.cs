@@ -254,7 +254,7 @@ static class Checks
             {
                 observed = "allowed";
             }
-            else if (category is "access-denied" or "network-blocked" || (category == "network-timeout" && check.Name.Contains("Http", StringComparison.Ordinal)))
+            else if (category is "access-denied" or "not-found-existing-target" or "network-blocked" || (category == "network-timeout" && check.Name.Contains("Http", StringComparison.Ordinal)))
             {
                 observed = "denied";
             }
@@ -335,7 +335,8 @@ static class Classify
             return "probe-timeout";
         }
 
-        var stderr = Stderr(o.Stderr);
+        // cmd built-ins such as copy report errors on stdout; classify both streams.
+        var stderr = Stderr(o.Stderr + "\n" + o.Stdout);
         if (stderr is not "none")
         {
             return stderr;
@@ -375,7 +376,7 @@ static class Classify
 
         if (Regex.IsMatch(stderr, "cannot find|nicht finden|not found", RegexOptions.IgnoreCase))
         {
-            return "not-found";
+            return "not-found-existing-target";
         }
 
         return "other-stderr";
@@ -644,7 +645,7 @@ static class Launch
             info.StartupInfo.hStdOutput = outHandle;
             info.StartupInfo.hStdError = errHandle;
             environment = Marshal.StringToHGlobalUni(EnvironmentBlock());
-            var commandLine = (options.CommandLine + " ").ToCharArray();
+            var commandLine = (options.CommandLine + "\0").ToCharArray();
             var flags = CreateSuspended | CreateUnicodeEnvironment | ExtendedStartupInfoPresent | CreateNoWindow;
 
             bool created;
