@@ -3,3 +3,4 @@
 *.sln text eol=crlf
 *.png binary
 *.ico binary
+docs/qualification/evidence/f04/** -text
