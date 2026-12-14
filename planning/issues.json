@@ -1,0 +1,774 @@
+[
+  {
+    "id": "F01",
+    "title": "Establish the Windows build and test baseline",
+    "milestone": "M0",
+    "depends_on": [],
+    "labels": [
+      "area:architecture",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Give every increment a buildable home. Create Forum.slnx, central version pins, dependency rules, warning policy, formatting and Windows CI using the proposed four-project boundary.",
+    "out_of_scope": "UI design and provider IO.",
+    "expected_artifacts": "Solution skeleton, lockfiles, CI workflow and engineering conventions.",
+    "acceptance_criteria": "A clean checkout restores in locked mode, builds and runs a deterministic test. Worker has no host application dependency.",
+    "required_tests": "CI smoke plus forbidden-reference test.",
+    "security_requirements": "Pin actions and use read-only CI credentials; record native notices.",
+    "objective": "Establish the Windows build and test baseline.",
+    "scope": "Solution, Windows CI and dependency checks.",
+    "performance_requirements": "Record build/test duration and dependency footprint as a baseline.",
+    "definition_of_done": "Deliver solution skeleton, lockfiles, CI workflow and engineering conventions. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DEVELOPMENT-WORKFLOW.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F02",
+    "title": "Define the private ledger and public packet boundary",
+    "milestone": "M0",
+    "depends_on": [
+      "F01"
+    ],
+    "labels": [
+      "area:compiler",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Model requirement revisions, private trace links, typed public task/manifest and approval identity. Publish a closed schema with field ownership and bounded diagnostics.",
+    "out_of_scope": "Inference and actual delegation.",
+    "expected_artifacts": "Protocol v1 schema, immutable records, valid and invalid fixture packets.",
+    "acceptance_criteria": "A public instance round-trips exactly; unknown, duplicate or private fields and unresolved critical requirements block approval.",
+    "required_tests": "Golden vectors, size/depth limits, changed-hash and forbidden-field tests.",
+    "security_requirements": "No serializer or project reference can pull conversation history into worker messages.",
+    "objective": "Define the private ledger and public packet boundary.",
+    "scope": "Private ledger and public schema boundary.",
+    "performance_requirements": "Enforce count, depth and byte bounds on the schema corpus.",
+    "definition_of_done": "Deliver protocol v1 schema, immutable records, valid and invalid fixture packets. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/TASK-COMPILER.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F03",
+    "title": "Qualify native Windows identities and CLI sign-in modes",
+    "milestone": "M0",
+    "depends_on": [
+      "F01"
+    ],
+    "labels": [
+      "area:isolation",
+      "type:research",
+      "priority:critical"
+    ],
+    "technical_requirements": "Inventory the effective process identities, provider-native sandbox coverage, supported normal sign-in, model/effort controls, settings, product terms and account charging per CLI. Distinguish built-in file tools, child shells and trusted client. Design separate native verifier admission.",
+    "out_of_scope": "Live project data, third-party sign-in, credential transfer and changes to machine-wide settings.",
+    "expected_artifacts": "Per-vendor matrix with sources, categorical status, probe output, residual threat model and automatic/reviewed/unavailable classification.",
+    "acceptance_criteria": "For each candidate mode reproduce positive and negative diagnostics or document the precise blocker. Sign-in success alone never enables dispatch.",
+    "required_tests": "Signed-out fixtures, signed-in status under intended identity, synthetic sibling access control, native backend detection and unavailable backend.",
+    "security_requirements": "Inspect only supported status. No secrets, token-store access or interception. Record actual enforcing principal for each operation.",
+    "objective": "Qualify native Windows identities and CLI sign-in modes.",
+    "scope": "Research probes, account eligibility and threat review.",
+    "performance_requirements": "Measure native capability-check and status-call durations separately from task startup.",
+    "definition_of_done": "Deliver per-vendor matrix with sources, categorical status, probe output, residual threat model and automatic/reviewed/unavailable classification. Attach results of the required tests and acceptance checks to the reviewed SHA. Record qualification blockers explicitly.",
+    "specification": "docs/CODING-AGENTS.md",
+    "external_dependencies": [
+      "Designated native Windows host for OS-specific qualification"
+    ]
+  },
+  {
+    "id": "F04",
+    "title": "Compile and approve one traceable task packet",
+    "milestone": "M1",
+    "depends_on": [
+      "F02"
+    ],
+    "labels": [
+      "area:compiler",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Send the synthetic request to a real keyless self-hosted primary endpoint for the slice, preserve private PlanDraft and TaskDraft, bind the reviewed semantic contract to exact file bytes, destination and native grants. Replay fixtures in CI.",
+    "out_of_scope": "General DAG decomposition and visual shell.",
+    "expected_artifacts": "Test driver, fixture private ledger, packet preview and approval journal.",
+    "acceptance_criteria": "Critical tenant and expiry behavior survives; private canaries and unrelated SaaS context are absent; changing a byte invalidates approval.",
+    "required_tests": "Golden case, missing fact, revoked grant and tamper tests.",
+    "security_requirements": "Record primary input/output tokens and distinguish bytes sent from private evidence.",
+    "objective": "Compile and approve one traceable task packet.",
+    "scope": "Single synthetic component compilation.",
+    "performance_requirements": "Count tokens and compilation latency for the real and replay driver.",
+    "definition_of_done": "Deliver test driver, fixture private ledger, packet preview and approval journal. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/TASK-COMPILER.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F05",
+    "title": "Stage and supervise a native attempt and restricted verifier",
+    "milestone": "M1",
+    "depends_on": [
+      "F02",
+      "F03"
+    ],
+    "labels": [
+      "area:isolation",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Create workspace and per-attempt rights, fixed Worker protocol, Job ownership at launch, bounded pipes, no inherited handles beyond approved streams, OS-confined offline verifier, snapshots and deterministic cleanup. Probe .NET SDK compatibility.",
+    "out_of_scope": "Persistent privileged agent service, arbitrary host command execution and model inference.",
+    "expected_artifacts": "Native Worker and restricted verifier fixture, workspace manifest, token/access evidence, network-denial and teardown report.",
+    "acceptance_criteria": "Positive scoped read/write and offline fixture build succeed. Private and sibling fixtures, credential marker and unauthorized network/IPC are denied to untrusted tools/verifier. Killing the parent cleans owned processes and preserves other tasks.",
+    "required_tests": "Actual-token ACL matrix, clean offline SDK build, reparse and sibling cases, Job nesting, child exit, cancel/crash and failed cleanup.",
+    "security_requirements": "Reject fallback to a normal user shell. Qualify per-attempt SID/AppContainer or equivalent controls and record actual access grants.",
+    "objective": "Stage and supervise a native attempt and restricted verifier.",
+    "scope": "Worker staging, lifecycle and offline verifier spike.",
+    "performance_requirements": "Record workspace staging, Job launch, verifier startup and process-exit spans separately.",
+    "definition_of_done": "Deliver native Worker and restricted verifier fixture, workspace manifest, token/access evidence, network-denial and teardown report. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/CONTEXT-ISOLATION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F06",
+    "title": "Exercise both signed-in CLI adapters on synthetic assignments",
+    "milestone": "M1",
+    "depends_on": [
+      "F04",
+      "F05"
+    ],
+    "labels": [
+      "area:agents",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Implement thin adapters for local Claude print/stream-json and Codex exec JSONL with supported sign-in. Bind admission to terms, usage, actual Windows identity and qualified tool surface. Capture normalized events and bounded artifacts.",
+    "out_of_scope": "Provider credential management, API fallback, SDK embedding and production settings UI.",
+    "expected_artifacts": "Two independent adapter rows, launch vectors, event fixtures, status/reauth UX contract and per-mode success or precise blocker.",
+    "acceptance_criteria": "For each eligible adapter, one legitimately signed-in synthetic attempt produces the expected report and artifacts. With expired login, unknown billing, disallowed terms or failed isolation, show the reason and send zero task bytes. Keep unresolved live rows pending.",
+    "required_tests": "Auth state changes, quota, refusal, malformed stream, missing terminal report, cancel, configuration drift, real runs per eligible provider.",
+    "security_requirements": "Never copy credentials. Disable unsafe discovery. User reviews possible charge exposure, exact source export and runtime trust class.",
+    "objective": "Exercise both signed-in CLI adapters on synthetic assignments.",
+    "scope": "Two thin adapters and separate qualification rows.",
+    "performance_requirements": "Measure time to local start, first observed provider event, EOF and cleanup per CLI.",
+    "definition_of_done": "Deliver two independent adapter rows, launch vectors, event fixtures, status/reauth UX contract and per-mode success or precise blocker. Attach results of the required tests and acceptance checks to the reviewed SHA. Keep any failed live row unavailable and the corresponding release gate open.",
+    "specification": "docs/CODING-AGENTS.md",
+    "external_dependencies": [
+      "Eligible operator-managed local CLI login and accepted usage policy for each tested provider"
+    ]
+  },
+  {
+    "id": "F07",
+    "title": "Prove the full path to a verified review branch",
+    "milestone": "M1",
+    "depends_on": [
+      "F06"
+    ],
+    "labels": [
+      "area:execution",
+      "type:research",
+      "priority:critical"
+    ],
+    "technical_requirements": "Execute the complete M1 fixture separately per provider from real primary input through SealedPacket, native CLI, quarantined delta, restricted offline verifier, user-approved local review ref and sanitized evidence back to primary. Exercise a controlled clarification and interrupted run.",
+    "out_of_scope": "Generic production workflows and arbitrary recipes.",
+    "expected_artifacts": "Reproducible per-provider end-to-end report, evidence by gate, native startup spans, source/contract trace and disposition.",
+    "acceptance_criteria": "Each provider needs its own real complete run to pass. Sealed bytes, independent criteria and reviewed OID agree. Missing context creates a new revision. Unavailable profiles yield an exact hold with zero silent fallback.",
+    "required_tests": "Positive/forbidden canaries, signed-in CLI event capture, hidden consumer, missing contract, changed ref, job cleanup and crash after ref update.",
+    "security_requirements": "Check observed input and disclosure paths with synthetic fixtures. Live vendor TLS stays opaque. Restrict the verifier and isolate private app state.",
+    "objective": "Prove the full path to a verified review branch.",
+    "scope": "One complete synthetic scenario per provider.",
+    "performance_requirements": "Publish cold/warm startup distributions separately from provider wait. Establish the initial numeric launch budget after measurement.",
+    "definition_of_done": "Deliver reproducible per-provider end-to-end report, evidence by gate, native startup spans, source/contract trace and disposition. Attach results of the required tests and acceptance checks to the reviewed SHA. Keep any failed live row unavailable and the corresponding release gate open.",
+    "specification": "planning/ROADMAP.md",
+    "external_dependencies": [
+      "Eligible operator-managed local CLI login and accepted usage policy for each tested provider"
+    ]
+  },
+  {
+    "id": "F08",
+    "title": "Compose the Avalonia shell and navigation",
+    "milestone": "M2",
+    "depends_on": [
+      "F01"
+    ],
+    "labels": [
+      "area:desktop",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Build workspace navigation, conversation region, composer slots, optional inspector and Tasks/Skills/Context/Settings routes using fake view models and centralized resources.",
+    "out_of_scope": "Guessing missing design assets and network calls.",
+    "expected_artifacts": "Shell, resource dictionary and headless navigation fixtures.",
+    "acceptance_criteria": "Keyboard navigation reaches every named view; inspector state survives chat switching; no background service blocks initial paint.",
+    "required_tests": "Headless focus/navigation and startup instrumentation smoke.",
+    "security_requirements": "Defer expensive service initialization and keep assets local.",
+    "objective": "Compose the Avalonia shell and navigation.",
+    "scope": "Shell, resources and navigation.",
+    "performance_requirements": "Instrument first interactive shell and postpone adapter probes.",
+    "definition_of_done": "Deliver shell, resource dictionary and headless navigation fixtures. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DESIGN.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F09",
+    "title": "Reproduce Forma 0.2 and verify DPI behavior",
+    "milestone": "M2",
+    "depends_on": [
+      "F08"
+    ],
+    "labels": [
+      "area:desktop",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Import owner-supplied reference source, screenshots and licensed assets. Match approved themes, controls, dialogs and dimensions; establish screenshot comparisons.",
+    "out_of_scope": "A new brand or image-generated replacements.",
+    "expected_artifacts": "Design tokens, reusable controls, reference hashes and approved screenshot set.",
+    "acceptance_criteria": "Reference controls meet geometry tolerance; design owner signs off light/dark states and icon/text alignment at four DPI scales.",
+    "required_tests": "Headless rendering plus Windows overlay, monitor move, high contrast and keyboard tests.",
+    "security_requirements": "External prerequisite: Forma 0.2 and logo/assets or explicit owner direction for missing asset.",
+    "objective": "Reproduce Forma 0.2 and verify DPI behavior.",
+    "scope": "Approved Forma reference states and geometry.",
+    "performance_requirements": "Check no visible clipping or scrolling regressions at four reference DPI scales.",
+    "definition_of_done": "Deliver design tokens, reusable controls, reference hashes and approved screenshot set. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DESIGN.md",
+    "external_dependencies": [
+      "Forma v0.2 reference artifacts and owner-supplied branding assets"
+    ]
+  },
+  {
+    "id": "F10",
+    "title": "Persist chats and immutable message branches",
+    "milestone": "M2",
+    "depends_on": [
+      "F01"
+    ],
+    "labels": [
+      "area:persistence",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Add private SQLite store, migration/backup mechanism, messages, turn IDs, role/status, parent revisions, paging and edit/regenerate semantics.",
+    "out_of_scope": "Provider protocols and task scheduling.",
+    "expected_artifacts": "Schema migration, repository methods and upgrade fixtures.",
+    "acceptance_criteria": "Restart recovers active branch and partial turn; duplicate send ID is idempotent and older branch remains readable.",
+    "required_tests": "Real SQLite upgrade/rollback, interrupted write, duplicate send and 10k-message paging.",
+    "security_requirements": "Off-UI database worker, private ACL, bounded WAL and verified native FTS capability.",
+    "objective": "Persist chats and immutable message branches.",
+    "scope": "Local storage and branch history.",
+    "performance_requirements": "Benchmark keyset paging under 10k messages with concurrent reads.",
+    "definition_of_done": "Deliver schema migration, repository methods and upgrade fixtures. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DATA-MODEL.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F11",
+    "title": "Connect interchangeable primary inference endpoints",
+    "milestone": "M2",
+    "depends_on": [
+      "F04",
+      "F10"
+    ],
+    "labels": [
+      "area:primary",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Support OpenAI-compatible and native Ollama protocols, explicit destination/auth, model selection, streaming and cancellation. Add capability probes and bounded JSON/tool fallbacks. Include unauthenticated local server and optional secured remote profile independently of CLI sign-in.",
+    "out_of_scope": "Provider-specific model selection or training.",
+    "expected_artifacts": "Profile registry, two adapters, capability evidence and synthetic servers.",
+    "acceptance_criteria": "Both profiles complete and cancel a synthetic turn; unsupported settings are visible, malformed schema remains a draft, unknown delivery never triggers silent duplicate inference.",
+    "required_tests": "SSE/NDJSON fragmentation, 429/timeout, invalid TLS, redirect and missing done marker.",
+    "security_requirements": "No raw reasoning persistence or secret headers in logs; budget required context before send.",
+    "objective": "Connect interchangeable primary inference endpoints.",
+    "scope": "Two primary wire protocols and capability probes.",
+    "performance_requirements": "Record connect, first token, stream drain and cancellation latency.",
+    "definition_of_done": "Deliver profile registry, two adapters, capability evidence and synthetic servers. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/LLM-INTEGRATION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F12",
+    "title": "Deliver the complete responsive chat interaction",
+    "milestone": "M2",
+    "depends_on": [
+      "F08",
+      "F10",
+      "F11"
+    ],
+    "labels": [
+      "area:chat",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Implement streamed Markdown/code, highlighting, copy, edit/regenerate, model selector, history restore, cancel/error state and paged/virtualized transcript.",
+    "out_of_scope": "Final integrated task results; leave typed placeholder for plan cards.",
+    "expected_artifacts": "Chat views, view models, safe renderer and repeatable long-chat fixture.",
+    "acceptance_criteria": "Streaming and cancellation preserve partial text; branch selection survives restart; switch meets the proposed budget on reference hardware.",
+    "required_tests": "Headless command tests, Markdown safety cases and cached-switch/stream replay.",
+    "security_requirements": "Block remote embeds, batch UI updates and cap large code block rendering.",
+    "objective": "Deliver the complete responsive chat interaction.",
+    "scope": "Chat entry points and rendering.",
+    "performance_requirements": "Measure cached chat switch, frame time and queue depth in the long fixture.",
+    "definition_of_done": "Deliver chat views, view models, safe renderer and repeatable long-chat fixture. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DESIGN.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F13",
+    "title": "Implement source grants and immutable snapshots",
+    "milestone": "M3",
+    "depends_on": [
+      "F02",
+      "F10"
+    ],
+    "labels": [
+      "area:workspace",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Attach workspace/chat folders and files with per-operation, per-destination grants. Implement safe handle-based copy, exclusions and policy epoch invalidation.",
+    "out_of_scope": "Ranking, model inference and implicit export.",
+    "expected_artifacts": "Grant schema, source browser/picker, snapshot service and grant review UI.",
+    "acceptance_criteria": "Changed file or revoked grant invalidates queued export; link/alias cannot read outside an accepted root.",
+    "required_tests": "Windows alias/reparse/rename tests, stale handle and permission revocation races.",
+    "security_requirements": "Enforce file/type/size limits and record digests without sensitive absolute paths in export.",
+    "objective": "Implement source grants and immutable snapshots.",
+    "scope": "Attachment policy and stable snapshots.",
+    "performance_requirements": "Bound file size/count and record hashing throughput on large allowed files.",
+    "definition_of_done": "Deliver grant schema, source browser/picker, snapshot service and grant review UI. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/CONTEXT-ISOLATION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F14",
+    "title": "Index approved sources and build bounded context",
+    "milestone": "M3",
+    "depends_on": [
+      "F11",
+      "F13"
+    ],
+    "labels": [
+      "area:workspace",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Implement background incremental FTS5, watcher recovery, path/code search, deduped citations, pinned ledger/history and branch-aware rolling summaries.",
+    "out_of_scope": "Vector database and MSBuild project loading.",
+    "expected_artifacts": "Private index, retrieval builder, citations UI and known-answer corpus.",
+    "acceptance_criteria": "Known contract and a consumer fit in the defined excerpt budget. Detach blocks retrieval immediately; overflow triggers rescan.",
+    "required_tests": "Rank fixture, overflow recovery, branch invalidation, stale hash and token-budget tests.",
+    "security_requirements": "Benchmark 10k files; cache keyed by grants and invalidate stale summaries.",
+    "objective": "Index approved sources and build bounded context.",
+    "scope": "Local index, retrieval and history compaction.",
+    "performance_requirements": "Measure first 20 search hits in the 10k-file fixture and incremental invalidation.",
+    "definition_of_done": "Deliver private index, retrieval builder, citations UI and known-answer corpus. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/WORKSPACE.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F15",
+    "title": "Manage versioned per-chat Skills",
+    "milestone": "M3",
+    "depends_on": [
+      "F08",
+      "F11",
+      "F13"
+    ],
+    "labels": [
+      "area:skills",
+      "type:feature",
+      "priority:normal"
+    ],
+    "technical_requirements": "Implement library import/create/edit, enable/disable, categories, references, version history and per-chat selection. Load metadata first, selected body and scoped references on demand.",
+    "out_of_scope": "Script execution and marketplace.",
+    "expected_artifacts": "Skill catalog/schema, editor/library screens and import validation.",
+    "acceptance_criteria": "An edit creates a new digest; previous turn remains reproducible; unselected Skill bodies stay out of primary calls and private Skills out of packets.",
+    "required_tests": "Malformed front matter, traversal, oversize import, misleading instruction and cache invalidation.",
+    "security_requirements": "Bound archive expansion and reference depth; review source/license before export.",
+    "objective": "Manage versioned per-chat Skills.",
+    "scope": "Catalog, editor and per-chat selection.",
+    "performance_requirements": "Cap decompressed bytes, reference reads and per-turn Skill token use.",
+    "definition_of_done": "Deliver skill catalog/schema, editor/library screens and import validation. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/WORKSPACE.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F16",
+    "title": "Compile requirement-led plans and versioned contracts",
+    "milestone": "M4",
+    "depends_on": [
+      "F04",
+      "F14"
+    ],
+    "labels": [
+      "area:compiler",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Implement extraction, normalization, contradiction and duplicate detection, component inventory, contract ownership, typed DAG edges and private requirement-to-criterion links.",
+    "out_of_scope": "Automatic dispatch or solving unresolved business decisions.",
+    "expected_artifacts": "Compiler passes, private plan editor and worked fixtures.",
+    "acceptance_criteria": "Every mandatory obligation is covered/deferred/unresolved; missing dependency, duplicate service proposal or cycle produces a reviewable diagnostic.",
+    "required_tests": "Positive and negative gold cases, edit lineage, cycle path and consumer contract fixtures.",
+    "security_requirements": "Cache by schema/model/snapshot; record per-pass cost and never persist reasoning.",
+    "objective": "Compile requirement-led plans and versioned contracts.",
+    "scope": "Private plan, trace links and public contract candidates.",
+    "performance_requirements": "Record per-pass tokens and stage latency with cache hits/misses.",
+    "definition_of_done": "Deliver compiler passes, private plan editor and worked fixtures. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/TASK-COMPILER.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F17",
+    "title": "Resolve context sufficiency through reviewed revisions",
+    "milestone": "M4",
+    "depends_on": [
+      "F07",
+      "F13",
+      "F16"
+    ],
+    "labels": [
+      "area:compiler",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Rank minimal evidence, enforce canonical schema and policy, implement typed NeedContext/decline and delta review with dependency invalidation.",
+    "out_of_scope": "Unrestricted follow-up chat, history export or model-issued grants.",
+    "expected_artifacts": "Exporter, clarification inbox, revision diff and immutable approval records.",
+    "acceptance_criteria": "Missing essential contract blocks; a scoped answer yields a new packet requiring approval. Superseded attempts cannot integrate.",
+    "required_tests": "Canary leakage, two-round limit, malicious request, stale base and context-insufficient examples.",
+    "security_requirements": "Bind approvals to destination, bytes, rights, CLI/account mode, native policy digest and verifier recipe. Review prose and attachment disclosures.",
+    "objective": "Resolve context sufficiency through reviewed revisions.",
+    "scope": "Export projection, diagnostic UI and revisions.",
+    "performance_requirements": "Bound max clarifications, repair calls, exported file bytes and total attempts.",
+    "definition_of_done": "Deliver exporter, clarification inbox, revision diff and immutable approval records. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DELEGATION-PROTOCOL.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F18",
+    "title": "Harden Codex and complete production CLI conformance",
+    "milestone": "M4",
+    "depends_on": [
+      "F05",
+      "F07"
+    ],
+    "labels": [
+      "area:agents",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Extend the F06 adapter spikes into a shared conformance suite. For Codex qualify an exact Windows permission backend, model/effort, ephemeral exec events, configuration discovery and credential-preserving sign-in. Run the same normalized lifecycle suite on Claude.",
+    "out_of_scope": "App-server, session resume, commercial partner OAuth and new billing paths.",
+    "expected_artifacts": "Versioned per-provider capability profiles, restricted launch fixtures, effective backend evidence, usage/auth diagnostics and qualification records.",
+    "acceptance_criteria": "The named mode passes positive editing, denied reads, terminal evidence, reauth failure and teardown for that provider. A changed binary, backend or auth identity invalidates qualification. Unsupported rows remain disabled.",
+    "required_tests": "Exec thread/item/turn fixtures, Claude stream fixtures, fresh-session checks, signed-out/expired, effective profile drift, sibling reads and real synthetic runs.",
+    "security_requirements": "Check in-process tools independently from shell coverage. Preserve provider-owned auth. No automatic legacy sandbox downgrade.",
+    "objective": "Harden Codex and complete production CLI conformance.",
+    "scope": "Provider-native profiles and shared adapter conformance.",
+    "performance_requirements": "Compare per-adapter native startup and peak process-group memory with F07 evidence.",
+    "definition_of_done": "Deliver versioned per-provider capability profiles, restricted launch fixtures, effective backend evidence, usage/auth diagnostics and qualification records. Attach results of the required tests and acceptance checks to the reviewed SHA. Keep any failed live row unavailable and the corresponding release gate open.",
+    "specification": "docs/CODING-AGENTS.md",
+    "external_dependencies": [
+      "Eligible operator-managed local CLI login and accepted usage policy for each tested provider"
+    ]
+  },
+  {
+    "id": "F19",
+    "title": "Expose qualified agent profiles and task inspection",
+    "milestone": "M4",
+    "depends_on": [
+      "F06",
+      "F12",
+      "F17",
+      "F18"
+    ],
+    "labels": [
+      "area:agents",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Resolve global, chat and task overrides, model/effort capabilities, permissions, timeouts, supported iteration/parallel caps and approval preferences. Show spec and exact destination. Distinguish installed/sign-in/entitlement from actual execution eligibility and usage approval.",
+    "out_of_scope": "Arbitrary execution flags and automatic provider fallback.",
+    "expected_artifacts": "Settings, selectors, profile snapshots, inline plan and inspection dialog.",
+    "acceptance_criteria": "Two agents selectable; unsupported options explained; any material profile edit invalidates approval.",
+    "required_tests": "Precedence, unsupported model, version drift and dialog keyboard/preview tests.",
+    "security_requirements": "No editable raw command string; preview matches sealed content.",
+    "objective": "Expose qualified agent profiles and task inspection.",
+    "scope": "Existing settings and task-inspection surfaces.",
+    "performance_requirements": "Resolve profiles from cached capabilities without blocking UI; recheck material changes before launch.",
+    "definition_of_done": "Deliver settings, selectors, profile snapshots, inline plan and inspection dialog. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/CODING-AGENTS.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F20",
+    "title": "Benchmark compiled packets against broad-context tasks",
+    "milestone": "M4",
+    "depends_on": [
+      "F16",
+      "F17",
+      "F18"
+    ],
+    "labels": [
+      "area:evaluation",
+      "type:testing",
+      "priority:high"
+    ],
+    "technical_requirements": "Build the paired corpus, scoring harness, blinded rubric and repeatable runner described in Evaluation. Measure all stages including total tokens per accepted result.",
+    "out_of_scope": "Real private content from broad baseline.",
+    "expected_artifacts": "Frozen corpus manifest, aggregate and per-case scorecards, release thresholds and qualification decision.",
+    "acceptance_criteria": "Report all outcomes and uncertainty by profile, including refusal/timeout and critical omissions. No unsupported performance claim.",
+    "required_tests": "Gold/negative/adversarial and holdout runs, replay reproducibility and leakage assertions.",
+    "security_requirements": "Get owner-approved provider budget; stop qualification on any unauthorized export.",
+    "objective": "Benchmark compiled packets against broad-context tasks.",
+    "scope": "Locked corpus, paired trials and reporting.",
+    "performance_requirements": "Include total time, resource use and measured token/cost per accepted result, with unknowns explicit.",
+    "definition_of_done": "Deliver frozen corpus manifest, aggregate and per-case scorecards, release thresholds and qualification decision. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/EVALUATION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F21",
+    "title": "Persist the dependency queue and worker leases",
+    "milestone": "M5",
+    "depends_on": [
+      "F07",
+      "F17"
+    ],
+    "labels": [
+      "area:execution",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Implement transactional readiness, DAG scheduling, durable start intent, idempotent native Worker start, event cursors and fences. Start at one worker.",
+    "out_of_scope": "Parallel execution.",
+    "expected_artifacts": "Scheduler, attempt schema, claim/reconcile service and timeline events.",
+    "acceptance_criteria": "A dependency releases only on the correct integrated prerequisite; concurrent claims produce one active owned attempt.",
+    "required_tests": "Race two claimers; replay duplicate starts, lost wakeup, late event and stale prerequisite.",
+    "security_requirements": "Bound queue and WAL pressure. No model-created transition or shell command.",
+    "objective": "Persist the dependency queue and worker leases.",
+    "scope": "Durable serial claims, edges and leases.",
+    "performance_requirements": "Measure claim latency, busy waits and queue fairness; bound wakeup buffers.",
+    "definition_of_done": "Deliver scheduler, attempt schema, claim/reconcile service and timeline events. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/EXECUTION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F22",
+    "title": "Recover safely from interruption and cancellation",
+    "milestone": "M5",
+    "depends_on": [
+      "F21"
+    ],
+    "labels": [
+      "area:execution",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Implement timeout, job termination, lease fencing, graceful shutdown, restart reconciliation and retry classifications. Distinguish an uncertain prior submission from a safe prelaunch retry.",
+    "out_of_scope": "Paid replay on ambiguous delivery and resumable provider sessions.",
+    "expected_artifacts": "Recovery state machine, cleanup journal, cancellation UI and fault harness.",
+    "acceptance_criteria": "After close/crash all owned processes are confirmed exited or cleanup remains visibly pending and blocked. Late output cannot integrate. Reopening never silently resubmits.",
+    "required_tests": "Inject crash at each external effect, timeout with child processes, disk full and repeated reopen.",
+    "security_requirements": "Measure stop and teardown latency. Refusal is terminal, no fallback reformulation.",
+    "objective": "Recover safely from interruption and cancellation.",
+    "scope": "Restart, cancel, timeout and cleanup.",
+    "performance_requirements": "Measure cancel acknowledgement and confirmed process exit against the Performance targets.",
+    "definition_of_done": "Deliver recovery state machine, cleanup journal, cancellation UI and fault harness. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/EXECUTION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F23",
+    "title": "Ship bounded parallel execution with sibling isolation",
+    "milestone": "M5",
+    "depends_on": [
+      "F21",
+      "F22"
+    ],
+    "labels": [
+      "area:execution",
+      "type:feature",
+      "priority:normal"
+    ],
+    "technical_requirements": "Reserve normalized paths, contract owners, host resources and provider slots. Use independent native worker processes and task-specific rights/workspaces. Serialize final integration on one lineage.",
+    "out_of_scope": "Distributed or multi-host orchestration.",
+    "expected_artifacts": "Conflict detector, bounded scheduler policy and contention measurements.",
+    "acceptance_criteria": "At configured limit two, disjoint fixtures overlap and cannot access each other. Shared-contract and alias writers wait, cancel one task independently and revalidate on changed base.",
+    "required_tests": "Overlapping output/contract, quota saturation, fair queue and competing base updates.",
+    "security_requirements": "Per-attempt access denial under concurrency is mandatory. Compare one- and two-worker resource use on reference hardware.",
+    "objective": "Ship bounded parallel execution with sibling isolation.",
+    "scope": "Conflict-aware local concurrency.",
+    "performance_requirements": "Measure two-worker memory, p95 chat latency, fairness and effective throughput versus serial.",
+    "definition_of_done": "Deliver conflict detector, bounded scheduler policy and contention measurements. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/EXECUTION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F24",
+    "title": "Verify candidates with independent offline evidence",
+    "milestone": "M6",
+    "depends_on": [
+      "F07",
+      "F17",
+      "F22"
+    ],
+    "labels": [
+      "area:validation",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Productionize quarantined artifact ingestion, full-base diff, independent build/unit/integration/static checks and per-criterion evidence. Use an independently restricted native verifier with clean inputs and an offline dependency cache.",
+    "out_of_scope": "Executing project code as the interactive desktop user and accepting self-authored test reports alone.",
+    "expected_artifacts": "Verifier job contract, evidence store and trusted test recipes.",
+    "acceptance_criteria": "Missing/skipped required tests, scope expansion, stale base and modified harness fail verification. Clean candidate passes held-out consumer tests.",
+    "required_tests": "Malicious output names, truncated artifact, build failure, tampered tests and API break.",
+    "security_requirements": "Cap runtime, disk and output; credential-free offline package cache.",
+    "objective": "Verify candidates with independent offline evidence.",
+    "scope": "Quarantine, build and acceptance checks.",
+    "performance_requirements": "Set hard per-check IO, time, process-count and output caps.",
+    "definition_of_done": "Deliver verifier job contract, evidence store and trusted test recipes. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/EXECUTION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F25",
+    "title": "Publish the approved candidate to a local review ref",
+    "milestone": "M6",
+    "depends_on": [
+      "F22",
+      "F24"
+    ],
+    "labels": [
+      "area:validation",
+      "type:feature",
+      "priority:critical"
+    ],
+    "technical_requirements": "Bind approval to exact base, candidate, evidence and unoccupied target; create durable integration intent, atomic expected-old ref update and receipt.",
+    "out_of_scope": "Overwriting a checked-out branch, pushing or opening a remote PR.",
+    "expected_artifacts": "Review-branch integrator, diff/approval view and recovery receipt.",
+    "acceptance_criteria": "Published tree equals verified tree; wrong old OID or dirty/occupied target is rejected; crash after ref update reconciles once.",
+    "required_tests": "Target move, dirty user files, double approval, old/new/third OID and cancelled integration.",
+    "security_requirements": "Disable Git hooks and filters in trusted integration operations. Execute repository code only under the qualified native verifier identity.",
+    "objective": "Publish the approved candidate to a local review ref.",
+    "scope": "Authorized local Git publication.",
+    "performance_requirements": "Measure ref-operation latency without rebuilding an unchanged validated candidate.",
+    "definition_of_done": "Deliver review-branch integrator, diff/approval view and recovery receipt. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/EXECUTION.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F26",
+    "title": "Return evidence and unresolved work to the primary chat",
+    "milestone": "M6",
+    "depends_on": [
+      "F19",
+      "F24",
+      "F25"
+    ],
+    "labels": [
+      "area:chat",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Show artifact, build, test, criteria and integration statuses separately, link evidence, produce bounded structured primary summary and update private requirement coverage.",
+    "out_of_scope": "Model-authorized follow-on dispatch.",
+    "expected_artifacts": "Task timeline, summary DTO, sanitized evidence viewer and user-controlled replanning action.",
+    "acceptance_criteria": "User can distinguish agent success from failed build or unresolved acceptance. Primary sees only approved summary. Partial work remains open.",
+    "required_tests": "Refusal, missing evidence, mixed criteria, changed endpoint and malicious result text.",
+    "security_requirements": "Cap summary tokens; hide raw streams, reasoning and private paths.",
+    "objective": "Return evidence and unresolved work to the primary chat.",
+    "scope": "Private evidence feedback and task display.",
+    "performance_requirements": "Cap summary tokens and batch UI timeline updates.",
+    "definition_of_done": "Deliver task timeline, summary DTO, sanitized evidence viewer and user-controlled replanning action. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DELEGATION-PROTOCOL.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F27",
+    "title": "Meet desktop and worker performance budgets",
+    "milestone": "M7",
+    "depends_on": [
+      "F09",
+      "F12",
+      "F14",
+      "F22",
+      "F23",
+      "F26"
+    ],
+    "labels": [
+      "area:performance",
+      "type:testing",
+      "priority:high"
+    ],
+    "technical_requirements": "Run packaged Release benchmarks and two-hour soak with long chat, indexing and two native workers. Separate Forum initialization, staging, local CLI startup and provider wait. Use the F07 measured baseline for the native budget.",
+    "out_of_scope": "Optional throughput optimization without evidence.",
+    "expected_artifacts": "Machine manifests, distributions, before/after traces and UI/worker budget report.",
+    "acceptance_criteria": "Performance thresholds met or explicit owner-approved target revision; no steady leak or orphan process in soak.",
+    "required_tests": "Cold launch, cached switch, mixed-DPI streaming/indexing, repeated cancel and high stderr load.",
+    "security_requirements": "Collect timing and counts without raw user payloads. Stress foreground chat with local GPU inference and two worker processes.",
+    "objective": "Meet desktop and worker performance budgets.",
+    "scope": "Windows measurement and targeted fixes.",
+    "performance_requirements": "Meet the proposed UI, memory, shutdown and measured native-launch budgets on recorded hardware.",
+    "definition_of_done": "Deliver machine manifests, distributions, before/after traces and UI/worker budget report. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/PERFORMANCE.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F28",
+    "title": "Qualify security, recovery and release combinations",
+    "milestone": "M7",
+    "depends_on": [
+      "F15",
+      "F19",
+      "F20",
+      "F22",
+      "F23",
+      "F25",
+      "F26"
+    ],
+    "labels": [
+      "area:isolation",
+      "type:testing",
+      "priority:critical"
+    ],
+    "technical_requirements": "Repeat canary, authority, credential-mode, denied egress, storage migration, refusal, parallel conflict and recovery tests on each supported Windows/CLI/profile tuple. Independently review native launch and verification boundaries.",
+    "out_of_scope": "Extrapolation to untested operating systems.",
+    "expected_artifacts": "Security report, residual risks, restore proof and support matrix.",
+    "acceptance_criteria": "Both supported provider modes have real lifecycle evidence. Zero confirmed forbidden disclosure, sibling reads, orphaned execution or stale acceptance. Retain observed versus unobservable fields.",
+    "required_tests": "Hardware boundary, positive controls, synthetic live smoke, injected failures and migration fixtures.",
+    "security_requirements": "Use synthetic private-data fixtures without provider auth traffic capture. Qualify F23 at two workers.",
+    "objective": "Qualify security, recovery and release combinations.",
+    "scope": "Support matrix, security evidence and recovery.",
+    "performance_requirements": "Record profile-specific test duration and teardown resource counts under concurrent load.",
+    "definition_of_done": "Deliver security report, residual risks, restore proof and support matrix. Attach results of the required tests and acceptance checks to the reviewed SHA. Keep any failed live row unavailable and the corresponding release gate open.",
+    "specification": "docs/TESTING.md",
+    "external_dependencies": []
+  },
+  {
+    "id": "F29",
+    "title": "Package, document and approve the Windows release",
+    "milestone": "M7",
+    "depends_on": [
+      "F27",
+      "F28"
+    ],
+    "labels": [
+      "area:release",
+      "type:feature",
+      "priority:high"
+    ],
+    "technical_requirements": "Produce signed Windows package, discover already-installed user-authenticated CLIs, ship SBOM/notices, user and recovery docs. Exercise clean-machine upgrade and supported/unsupported execution states.",
+    "out_of_scope": "Automatic CLI installation/elevation, silent billing fallback and release without owner approval.",
+    "expected_artifacts": "Signed candidate, setup guide, support matrix, design sign-off, rollback and release checklist.",
+    "acceptance_criteria": "Clean install, upgrade, chat on a host with an unavailable execution profile, eligible CLI sign-in, qualified native workflow and uninstall all pass. Preserve user data by default.",
+    "required_tests": "Install/upgrade/rollback and certificate checks on clean machine; verify notices and public docs.",
+    "security_requirements": "Keep signing away from PRs. Document supported binary/profile combinations, provider-managed reauth, account usage and retention.",
+    "objective": "Package, document and approve the Windows release.",
+    "scope": "Windows release packaging, signing and docs.",
+    "performance_requirements": "Verify packaged startup and clean-machine footprint against the released benchmark.",
+    "definition_of_done": "Deliver signed candidate, setup guide, support matrix, design sign-off, rollback and release checklist. Attach results of the required tests and acceptance checks to the reviewed SHA. Record any unverified requirement as pending.",
+    "specification": "docs/DEVELOPMENT-WORKFLOW.md",
+    "external_dependencies": [
+      "Release signing identity and owner release approval"
+    ]
+  }
+]

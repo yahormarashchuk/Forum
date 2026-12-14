@@ -1,0 +1,7 @@
+# Master implementation prompt for Claude Code
+
+Take responsibility for Forum as Lead Software Engineer. Work from this repository and begin with CLAUDE.md. The architecture, eight milestones and F01–F29 backlog are approved. Inspect the repository and existing GitHub state, validate the handoff, and initialize the designated GitHub repository’s milestones, labels, issues and dependency links using the idempotent publication workflow.
+
+Own the full development loop. Start with F01–F07, select ready issues by dependencies and evidence, implement them on review branches, test the exact changes, obtain required review, integrate verified work, update GitHub status, and continue with the next eligible issue. Delegate bounded work or independent review only when it improves delivery. Persist checkpoints so another session can resume without a new task prompt.
+
+Preserve the accepted architecture and Forma v0.2 reference. Keep private planning behind the Task Compiler and SealedPacket boundary. Track qualification separately for each provider and native Windows profile. Record a precise hold wherever the necessary evidence, account authorization or external asset is missing. Continue independent work. Request owner input only when a genuine decision or access dependency prevents further progress. At milestone boundaries, report integrated results, verification evidence, remaining gates and the next eligible work.

@@ -1,0 +1,262 @@
+[
+  {
+    "prerequisite": "F01",
+    "dependent": "F02"
+  },
+  {
+    "prerequisite": "F01",
+    "dependent": "F03"
+  },
+  {
+    "prerequisite": "F02",
+    "dependent": "F04"
+  },
+  {
+    "prerequisite": "F02",
+    "dependent": "F05"
+  },
+  {
+    "prerequisite": "F03",
+    "dependent": "F05"
+  },
+  {
+    "prerequisite": "F04",
+    "dependent": "F06"
+  },
+  {
+    "prerequisite": "F05",
+    "dependent": "F06"
+  },
+  {
+    "prerequisite": "F06",
+    "dependent": "F07"
+  },
+  {
+    "prerequisite": "F01",
+    "dependent": "F08"
+  },
+  {
+    "prerequisite": "F08",
+    "dependent": "F09"
+  },
+  {
+    "prerequisite": "F01",
+    "dependent": "F10"
+  },
+  {
+    "prerequisite": "F04",
+    "dependent": "F11"
+  },
+  {
+    "prerequisite": "F10",
+    "dependent": "F11"
+  },
+  {
+    "prerequisite": "F08",
+    "dependent": "F12"
+  },
+  {
+    "prerequisite": "F10",
+    "dependent": "F12"
+  },
+  {
+    "prerequisite": "F11",
+    "dependent": "F12"
+  },
+  {
+    "prerequisite": "F02",
+    "dependent": "F13"
+  },
+  {
+    "prerequisite": "F10",
+    "dependent": "F13"
+  },
+  {
+    "prerequisite": "F11",
+    "dependent": "F14"
+  },
+  {
+    "prerequisite": "F13",
+    "dependent": "F14"
+  },
+  {
+    "prerequisite": "F08",
+    "dependent": "F15"
+  },
+  {
+    "prerequisite": "F11",
+    "dependent": "F15"
+  },
+  {
+    "prerequisite": "F13",
+    "dependent": "F15"
+  },
+  {
+    "prerequisite": "F04",
+    "dependent": "F16"
+  },
+  {
+    "prerequisite": "F14",
+    "dependent": "F16"
+  },
+  {
+    "prerequisite": "F07",
+    "dependent": "F17"
+  },
+  {
+    "prerequisite": "F13",
+    "dependent": "F17"
+  },
+  {
+    "prerequisite": "F16",
+    "dependent": "F17"
+  },
+  {
+    "prerequisite": "F05",
+    "dependent": "F18"
+  },
+  {
+    "prerequisite": "F07",
+    "dependent": "F18"
+  },
+  {
+    "prerequisite": "F06",
+    "dependent": "F19"
+  },
+  {
+    "prerequisite": "F12",
+    "dependent": "F19"
+  },
+  {
+    "prerequisite": "F17",
+    "dependent": "F19"
+  },
+  {
+    "prerequisite": "F18",
+    "dependent": "F19"
+  },
+  {
+    "prerequisite": "F16",
+    "dependent": "F20"
+  },
+  {
+    "prerequisite": "F17",
+    "dependent": "F20"
+  },
+  {
+    "prerequisite": "F18",
+    "dependent": "F20"
+  },
+  {
+    "prerequisite": "F07",
+    "dependent": "F21"
+  },
+  {
+    "prerequisite": "F17",
+    "dependent": "F21"
+  },
+  {
+    "prerequisite": "F21",
+    "dependent": "F22"
+  },
+  {
+    "prerequisite": "F21",
+    "dependent": "F23"
+  },
+  {
+    "prerequisite": "F22",
+    "dependent": "F23"
+  },
+  {
+    "prerequisite": "F07",
+    "dependent": "F24"
+  },
+  {
+    "prerequisite": "F17",
+    "dependent": "F24"
+  },
+  {
+    "prerequisite": "F22",
+    "dependent": "F24"
+  },
+  {
+    "prerequisite": "F22",
+    "dependent": "F25"
+  },
+  {
+    "prerequisite": "F24",
+    "dependent": "F25"
+  },
+  {
+    "prerequisite": "F19",
+    "dependent": "F26"
+  },
+  {
+    "prerequisite": "F24",
+    "dependent": "F26"
+  },
+  {
+    "prerequisite": "F25",
+    "dependent": "F26"
+  },
+  {
+    "prerequisite": "F09",
+    "dependent": "F27"
+  },
+  {
+    "prerequisite": "F12",
+    "dependent": "F27"
+  },
+  {
+    "prerequisite": "F14",
+    "dependent": "F27"
+  },
+  {
+    "prerequisite": "F22",
+    "dependent": "F27"
+  },
+  {
+    "prerequisite": "F23",
+    "dependent": "F27"
+  },
+  {
+    "prerequisite": "F26",
+    "dependent": "F27"
+  },
+  {
+    "prerequisite": "F15",
+    "dependent": "F28"
+  },
+  {
+    "prerequisite": "F19",
+    "dependent": "F28"
+  },
+  {
+    "prerequisite": "F20",
+    "dependent": "F28"
+  },
+  {
+    "prerequisite": "F22",
+    "dependent": "F28"
+  },
+  {
+    "prerequisite": "F23",
+    "dependent": "F28"
+  },
+  {
+    "prerequisite": "F25",
+    "dependent": "F28"
+  },
+  {
+    "prerequisite": "F26",
+    "dependent": "F28"
+  },
+  {
+    "prerequisite": "F27",
+    "dependent": "F29"
+  },
+  {
+    "prerequisite": "F28",
+    "dependent": "F29"
+  }
+]
