@@ -31,7 +31,7 @@ node tools/qualification/cli-status.mjs docs/qualification/evidence/f03-cli-stat
   - a work-tree directory under the repository directory.
 
   Each holds a benign synthetic marker. A loopback HTTP listener counts incoming connections.
-- **How each check runs.** Each check starts suspended in a kill-on-close Job Object, with an explicit two-handle inheritance list and a scrubbed environment. The probe reads the child's primary token before resuming it.
+- **How each check runs.** Each check starts suspended in a kill-on-close Job Object, with an explicit two-handle inheritance list and a scrubbed environment. The probe reads the child's primary token before resuming it. The job bounds processes the probe starts. Whether the Codex elevated backend keeps its other-account child inside the caller's job was not verified.
 - **How outcomes are classified.**
   - *Allowed* needs positive evidence: the marker text copied into the sink, the target file created, a connection seen by the listener, or curl exit 0.
   - *Denied* needs a classified failure: access denied, "not found" for a target the probe verified exists, a network block, or a network timeout with no connection seen.
@@ -153,6 +153,12 @@ Forum-owned launches of the same checks (observed):
 | Launch of `cmd /d /c exit 0` (start check) | same-user 36, AppContainer 19, restricted token 24, Codex elevated 830, Codex elevated + deny 804, Codex unelevated 96, refused Codex unelevated + deny 49 |
 
 Single runs on a desktop with endpoint protection. These are indications for budgeting, not performance claims.
+
+## Known probe limitations (carried to F05)
+
+- If job setup fails after the suspended child is created, the probe does not terminate that child.
+- If `git` is missing, the probe stops before writing output.
+- A "cannot find" error on a target the probe created counts as denied. Its category is recorded so readers can separate it.
 
 ## Residual threat model
 
