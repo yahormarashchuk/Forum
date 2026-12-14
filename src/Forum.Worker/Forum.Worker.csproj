@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Native execution protocol host. Must never reference Desktop, Core, Platform, storage or UI packages.
+       The shared public protocol is linked as source (ADR 001), not referenced as an assembly. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Forum.Worker</RootNamespace>
+  </PropertyGroup>
+</Project>

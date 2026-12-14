@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Forum.Architecture.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Referenced only so the compiled assemblies are available for metadata inspection. -->
+    <ProjectReference Include="..\..\src\Forum.Core\Forum.Core.csproj" />
+    <ProjectReference Include="..\..\src\Forum.Platform\Forum.Platform.csproj" />
+    <ProjectReference Include="..\..\src\Forum.Desktop\Forum.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\Forum.Worker\Forum.Worker.csproj" />
+  </ItemGroup>
+</Project>

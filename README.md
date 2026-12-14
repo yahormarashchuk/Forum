@@ -18,6 +18,7 @@ Forum is a Windows-first desktop workspace for planning software with a primary 
 | How are engineering quality and performance judged? | [Test lanes](docs/TESTING.md), [compiler evaluation](docs/EVALUATION.md) and [performance measurement](docs/PERFORMANCE.md) |
 | Which claims have evidence today? | [Observed baseline](docs/READINESS.md) and [open qualification gates](planning/QUALIFICATION.md) |
 | What should be built first? | [Roadmap and first-tranche experiment](planning/ROADMAP.md), [backlog index and dependency graph](planning/BACKLOG.md) and [issue specifications](planning/issues.json) |
+| How is the solution built, checked and kept consistent? | [Engineering conventions](docs/CONVENTIONS.md) and [third-party notices](THIRD-PARTY-NOTICES.md) |
 | How does the lead publish, select work, review and resume? | [GitHub initialization](planning/GITHUB-INITIALIZATION.md), [implementation loop and recovery](planning/IMPLEMENTATION.md), [development workflow](docs/DEVELOPMENT-WORKFLOW.md) and [definition of done](planning/DEFINITION-OF-DONE.md) |
 
 The four project directories under `src/` and the test directory reserve the approved layout. The scripts under `tools/` maintain the planning backlog. Node and GitHub CLI are developer-side publication tools. Forum itself targets .NET 10 LTS.

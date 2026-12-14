@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Composition root and interactive decisions. The Avalonia shell arrives with F08. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Forum.Desktop</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Forum.Core\Forum.Core.csproj" />
+    <ProjectReference Include="..\Forum.Platform\Forum.Platform.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Forum.Core/Forum.Core.csproj" />
+    <Project Path="src/Forum.Platform/Forum.Platform.csproj" />
+    <Project Path="src/Forum.Desktop/Forum.Desktop.csproj" />
+    <Project Path="src/Forum.Worker/Forum.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Forum.Architecture.Tests/Forum.Architecture.Tests.csproj" />
+  </Folder>
+</Solution>

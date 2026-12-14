@@ -1,0 +1,11 @@
+<Project>
+  <!-- Central version pins. Add a PackageVersion here before referencing a package from any project.
+       Approved candidate versions and evidence: docs/TECHNOLOGY.md. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Label="Test">
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+  </ItemGroup>
+</Project>
