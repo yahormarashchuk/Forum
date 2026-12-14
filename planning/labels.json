@@ -1,0 +1,110 @@
+[
+  {
+    "name": "type:feature",
+    "description": "Product capability"
+  },
+  {
+    "name": "type:bug",
+    "description": "Behavior defect"
+  },
+  {
+    "name": "type:refactor",
+    "description": "Internal change"
+  },
+  {
+    "name": "type:research",
+    "description": "Evidence or feasibility"
+  },
+  {
+    "name": "type:docs",
+    "description": "Documentation"
+  },
+  {
+    "name": "type:testing",
+    "description": "Verification and qualification"
+  },
+  {
+    "name": "area:architecture",
+    "description": "Project structure and boundaries"
+  },
+  {
+    "name": "area:isolation",
+    "description": "Native authority and confidentiality"
+  },
+  {
+    "name": "area:compiler",
+    "description": "Planning and export projection"
+  },
+  {
+    "name": "area:execution",
+    "description": "Scheduling and worker lifecycle"
+  },
+  {
+    "name": "area:agents",
+    "description": "Coding-client adapters"
+  },
+  {
+    "name": "area:primary",
+    "description": "Primary inference endpoints"
+  },
+  {
+    "name": "area:workspace",
+    "description": "Source grants and retrieval"
+  },
+  {
+    "name": "area:skills",
+    "description": "Skill catalog"
+  },
+  {
+    "name": "area:chat",
+    "description": "Conversation workflow"
+  },
+  {
+    "name": "area:desktop",
+    "description": "Avalonia shell and design"
+  },
+  {
+    "name": "area:persistence",
+    "description": "Durable data"
+  },
+  {
+    "name": "area:validation",
+    "description": "Independent checks and Git integration"
+  },
+  {
+    "name": "area:evaluation",
+    "description": "Compiler outcomes"
+  },
+  {
+    "name": "area:performance",
+    "description": "Responsiveness and capacity"
+  },
+  {
+    "name": "area:release",
+    "description": "Distribution and notices"
+  },
+  {
+    "name": "priority:critical",
+    "description": "Blocks correctness, privacy or release"
+  },
+  {
+    "name": "priority:high",
+    "description": "Core delivery"
+  },
+  {
+    "name": "priority:normal",
+    "description": "Planned work"
+  },
+  {
+    "name": "priority:low",
+    "description": "Deferrable work"
+  },
+  {
+    "name": "status:blocked",
+    "description": "External dependency or failed prerequisite"
+  },
+  {
+    "name": "status:needs-decision",
+    "description": "Explicit owner decision needed"
+  }
+]

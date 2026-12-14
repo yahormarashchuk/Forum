@@ -1,0 +1,50 @@
+[
+  {
+    "id": "M0",
+    "title": "Foundation and native qualification design",
+    "description": "Buildable Windows baseline, typed boundary and per-provider/native qualification design.",
+    "exit_criteria": "Fresh checkout green, four-project reference checks pass, invalid packets rejected, effective identities and unresolved provider conditions documented."
+  },
+  {
+    "id": "M1",
+    "title": "Native isolated vertical slice",
+    "description": "F01–F07 collectively prove the real primary-to-coder-to-verifier path.",
+    "exit_criteria": "Separate real Claude and Codex rows with scope, independent build/test, result, clarification, privacy and interruption evidence. A failed provider remains held."
+  },
+  {
+    "id": "M2",
+    "title": "Desktop and primary chat",
+    "description": "Approved shell and two interchangeable primary protocols.",
+    "exit_criteria": "Both transports stream/cancel, keyless local works, durable branches and reference-verified DPI states pass."
+  },
+  {
+    "id": "M3",
+    "title": "Private workspace and Skills",
+    "description": "Grant-based attachments, local FTS and per-chat versioned Skills.",
+    "exit_criteria": "Positive relevant retrieval and denied export, grant revocation and Skill isolation tests pass."
+  },
+  {
+    "id": "M4",
+    "title": "Production compilation and coding clients",
+    "description": "Ledger, sufficient specs, revision protocol, agent profiles and paired evaluation.",
+    "exit_criteria": "Reviewed error cases and both production CLI profiles have evidence. Publish paired evaluation outcomes and residuals."
+  },
+  {
+    "id": "M5",
+    "title": "Durable scheduling and parallel recovery",
+    "description": "Fenced serial engine and bounded disjoint parallel workers.",
+    "exit_criteria": "Fault suite passes. Two workers run disjoint changes concurrently, overlapping scopes wait, sibling access fails and independent cancellation succeeds."
+  },
+  {
+    "id": "M6",
+    "title": "Independent validation and review-branch integration",
+    "description": "Trusted checks and controlled Git publication.",
+    "exit_criteria": "Required external criteria pass on the exact candidate. Base drift is rejected, approval is bound to the ref, and a safe summary returns to primary."
+  },
+  {
+    "id": "M7",
+    "title": "Windows production readiness",
+    "description": "Physical Windows security, performance, design and release qualification.",
+    "exit_criteria": "Accepted native profile matrix, two-worker soak, approved visual evidence, paired compiler gate, signed installer and tested upgrade/restore."
+  }
+]

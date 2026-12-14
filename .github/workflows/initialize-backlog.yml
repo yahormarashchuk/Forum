@@ -1,0 +1,22 @@
+name: Initialize approved Forum backlog
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: forum-backlog-publisher
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node --test tools/backlog.test.mjs
+      - run: node tools/backlog.mjs apply "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

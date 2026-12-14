@@ -1,0 +1,28 @@
+# Primary inference
+
+## Provider boundary
+
+One configured primary endpoint owns a chat turn. In-process use Microsoft.Extensions.AI IChatClient with streaming updates and CancellationToken. Keep Forum's tool routing, context builder and proposal decoding above it. Use a typed HttpClient adapter where an endpoint's stream format or parameter names differ. Avoid a lowest-common-denominator API promise. Provider profiles record URI, transport family, model ID, credentials reference, context and output limits, sampling, effort, timeout and whether the endpoint is local or remote. Freeze profile metadata on the turn and compilation run. [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai)
+
+| Transport | Request and reply | Fallback and evidence |
+|---|---|---|
+| OpenAI-compatible chat | Explicit base URI and Chat Completions path, role messages, SSE deltas if supported. Optional tool_calls, response_format and usage depend on server/model | A successful /models listing establishes discoverability only. Test a tiny text reply, SSE termination, tool arguments and a closed-schema value separately. Allow a manually entered ID |
+| Ollama native | /api/chat with messages, stream of JSON objects, done marker and optional counters; format can request structured values. Map options using native adapter | Check native model list/info when available. Model/template may change tool reliability. Fall back to nonstream or typed JSON proposal per capability profile. [Ollama chat](https://docs.ollama.com/api/chat) · [Structured outputs](https://docs.ollama.com/capabilities/structured-outputs) |
+| Custom local or rented GPU | A supported wire family on a user-specified host; llama.cpp and Ollama compatibility are relevant implementations. Model names are opaque | Probe the running endpoint and exact model. A compatibility label alone is insufficient. Support custom auth via explicit securely stored headers with allowed names. [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility) · [llama.cpp](https://github.com/ggml-org/llama.cpp) |
+
+Capability values are unknown, declared, observed working, observed failing or administratively disabled. Cache by endpoint origin/path, auth scope fingerprint, server version if known, model ID and adapter version. Expire on changes, manual refresh and a bounded TTL. Probes send only synthetic content and show destination. List supported controls separately from quality qualification. If exact context window is unavailable, accept a conservative user-set value and reduce the input budget on overflow. Avoid model-name heuristics.
+
+## Degradation policy
+
+1. For structured tasks try the verified schema subset; otherwise request JSON, parse strictly and validate. Offer one bounded repair using diagnostics and the current scoped draft. If invalid, show a hand-editable draft. Chat remains usable.
+2. With reliable tool calls, validate inputs against the allowed primary tool catalog and current user scope. Otherwise the application can retrieve by approved deterministic query and present suggested operations for review. Free-text action markers have no executable authority.
+3. Without streaming, show in-progress status and cancel control until a full response arrives. Drop unsupported optional sampling/effort parameters and explain profile settings; never silently change provider or model. Keep a partial answer visibly incomplete.
+4. Parse visible text, tool metadata and any provider-exposed reasoning separately. Drop reasoning by default at ingress, including unknown reasoning-like blocks. Use explicit requirements, reviewable decisions and source links to plan. No hidden trace is required or forwarded.
+5. For a remote self-hosted model require destination-specific data grants, TLS and normal certificate validation (support explicit organization trust roots). Loopback HTTP can be configured locally. LAN HTTP is a distinct disclosure decision. Resolve the origin consistently, disable unapproved redirects, avoid credential forwarding across origins and never let a model specify an endpoint.
+6. One persisted request ID per user action. Disable duplicate send and cancel the client stream on navigation only if the user requests it. Separate connection, first-byte, idle and total deadlines. Retry safe capability reads with backoff; for generation with ambiguous delivery or partial output require a visible new attempt. Closing a stream cannot guarantee provider cancellation or cost reversal.
+
+## Context and cost
+
+Before a call, reserve output tokens, tool/schema overhead and a safety margin from the configured window. Include pinned requirements, active decisions, selected Skill sections, user turn and scoped excerpts; then fill with relevant history and recent messages. Exact model tokenizer if available, otherwise conservative estimate with observed usage calibration. Show estimation separately from billed tokens. If mandatory inputs exceed the budget, stop and offer splitting or a larger approved model. Never trim away authorization, ownership or acceptance to make a task fit. Track total cost across compilation, clarification, external execution and retries. Local inference cost can be reported as tokens and wall/GPU time even when dollar charges are unknown.
+
+**Authentication ownership.** A self-hosted primary endpoint may be unauthenticated, including an explicit loopback Ollama or compatible endpoint. Store any optional primary endpoint secret under its own vault reference. Coding-agent account discovery, login, refresh and billing live in the vendor CLI. Never reuse primary credentials or require a provider key for the coding-agent selector.

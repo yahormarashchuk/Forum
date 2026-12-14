@@ -1,0 +1,19 @@
+# Architecture decision register | Approved revision
+
+The product owner approved the overall architecture and issued final decisions on platform, authentication, parallel execution and design. Implementation qualification concerns the exact mechanism on a supported host. It cannot change the approved product constraints.
+
+| ID | Accepted decision | Consequences, limitations and evidence gate |
+|---|---|---|
+| 001 | Four production projects in a Windows-first C# 14/.NET 10 LTS modular monolith with Avalonia MVVM | Desktop composes, Core owns product rules, Platform implements host IO, Worker operates the native execution protocol. Defense against coupling is tested at compile time. OS permissions handle hostile code |
+| 002 | C# owns scheduling, permissions, persistence, limits and integrations. The provider-independent primary model proposes and explains | CI must prove deterministic transitions and idempotent acceptance even when a model response, event or process is lost |
+| 003 | Private PlanDraft → TaskDraft → validated allowlisted SealedPacket. Private trace ledger stays with the host | Include technically necessary purpose and safety assumptions. Field validation cannot prove semantic privacy. Require exact review, sufficiency checks, capped clarification and independent evaluation |
+| 004 | Native Windows coding clients and restricted verification. Mandatory virtualization is superseded | Staging and Job Objects organize and supervise. DACL/token controls or verified vendor-native sandbox must constrain actual tool operations. Ordinary same-user shells are ineligible. Fresh credentials under a different identity are never assumed. See profile gates |
+| 005 | Provider-owned existing CLI authentication. The earlier coding-agent key requirement and custom relay are superseded | No token handling, interception or billing fallback. Verify account entitlement, terms, usage policy, effective settings and identity separately for each vendor. A key-based future adapter would require a separately approved product change |
+| 006 | SQLite authoritative state plus separate rebuildable FTS5 index | Short off-UI transactions, per-DB single writer, tested migrations and patched native SQLite. Defer embeddings to a measured need |
+| 007 | Reviewed local Git integration with exact candidate SHA/tree, user approval and expected-old ref update | No host execution of untrusted project code, no automatic remote resources. Keep review-branch publication distinct from landing a change on the base branch |
+| 008 | Forma v0.2 is the approved design. Product branding becomes Forum and owner supplies logo | Preserve layout, themes, dimensions and alignment. Reference files are external until received. Use headless and physical Windows DPI verification |
+| 009 | Primary model connectivity supports self-hosted compatible and native Ollama APIs with optional endpoint auth | Capability probing, graceful fallback and per-destination grants. An unauthenticated local server works without a key. Model and coding-agent selectors stay independent |
+| 010 | Configurable bounded parallel execution is required | Start with a serial state machine, then demonstrate at least two independent native Worker processes, separate workspaces, effective sibling denial, conflict reservations and serialized Git updates. A default of one slot is valid on constrained hardware |
+| 011 | Keep the approved paired evaluation targets and eight milestones, with native qualification early | Report measured values, unavailable values and proposed gates separately. Neither a CLI exit nor local login status qualifies a shipping profile |
+
+ADRs 004 and 005 replace the previous deployment/auth proposals. ADR 010 makes parallel execution a release requirement. The specific implementation candidate for confinement is subject to evidence in F03/F05/F07/F18/F24/F28. Product architecture approval does not attest those runtime guarantees.
