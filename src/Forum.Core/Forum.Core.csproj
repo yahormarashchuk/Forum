@@ -7,4 +7,8 @@
     <!-- Public protocol v1, shared as source with Forum.Worker (ADR 001). -->
     <Compile Include="..\Protocol\**\*.cs" LinkBase="Protocol" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Approved primary chat seam (docs/TECHNOLOGY.md, docs/ARCHITECTURE.md ILlmProvider). Abstractions only. -->
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+  </ItemGroup>
 </Project>
