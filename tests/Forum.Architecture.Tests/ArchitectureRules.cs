@@ -41,6 +41,12 @@ internal static class ArchitectureRules
     public static readonly IReadOnlySet<string> NoExtraFrameworks =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Forum.Core", "Forum.Worker" };
 
+    /// <summary>The one approved source link: public protocol v1, shared by Core and Worker without a fifth project.</summary>
+    public const string ProtocolInclude = @"Compile ..\Protocol\**\*.cs";
+
+    public static readonly IReadOnlySet<string> SharedProtocolLinks =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Forum.Core", "Forum.Worker" };
+
     public static IReadOnlyList<string> Evaluate(
         string project,
         IEnumerable<string> projectReferences,

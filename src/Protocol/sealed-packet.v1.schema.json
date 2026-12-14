@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:forum:protocol:sealed-packet:1.0",
+  "title": "Forum SealedPacket v1",
+  "description": "Closed public assignment for one destination. Canonical bytes are compact UTF-8 JSON in this property order; identity is sha256 of those bytes. Maximum 1048576 bytes and nesting depth 4. Field ownership: docs/TASK-COMPILER.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "taskId",
+    "revision",
+    "category",
+    "objective",
+    "authorizedPurpose",
+    "constraints",
+    "requirements",
+    "interfaces",
+    "dependencyInputs",
+    "inputFiles",
+    "permittedChanges",
+    "criteria",
+    "expectedArtifacts",
+    "buildRecipeId",
+    "completion",
+    "destination",
+    "budgets",
+    "expiresAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0",
+      "type": "string",
+      "maxLength": 8
+    },
+    "taskId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$",
+      "maxLength": 64
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "component-change",
+        "new-component",
+        "test-change",
+        "documentation"
+      ]
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "authorizedPurpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "maxItems": 32
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PublicRequirement"
+      },
+      "maxItems": 64
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/InterfaceReference"
+      },
+      "maxItems": 64
+    },
+    "dependencyInputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DependencyInput"
+      },
+      "maxItems": 32
+    },
+    "inputFiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/InputFile"
+      },
+      "maxItems": 256
+    },
+    "permittedChanges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PermittedChange"
+      },
+      "maxItems": 256,
+      "minItems": 1
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AcceptanceCriterion"
+      },
+      "maxItems": 64,
+      "minItems": 1
+    },
+    "expectedArtifacts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "scoped-file-delta",
+          "criterion-report",
+          "integration-note"
+        ]
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "buildRecipeId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$",
+      "maxLength": 64
+    },
+    "completion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "destination": {
+      "$ref": "#/$defs/Destination"
+    },
+    "budgets": {
+      "$ref": "#/$defs/PacketBudgets"
+    },
+    "expiresAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "maxLength": 20
+    }
+  },
+  "$defs": {
+    "PublicRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "statement"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$",
+          "maxLength": 64
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "functional",
+            "non-functional"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "InterfaceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]{0,127}$",
+          "maxLength": 128
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$",
+          "maxLength": 32
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260,
+          "pattern": "^[^/\\\\:][^\\\\:]*[^/\\\\:]$|^[^/\\\\:]$",
+          "description": "Safe relative path with / separators. Semantic checks (no empty, . or .. segments, reserved names, trailing dot/space) are in PacketValidator."
+        }
+      }
+    },
+    "DependencyInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "digest"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$",
+          "maxLength": 64
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "maxLength": 71
+        }
+      }
+    },
+    "InputFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "size",
+        "digest"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260,
+          "pattern": "^[^/\\\\:][^\\\\:]*[^/\\\\:]$|^[^/\\\\:]$",
+          "description": "Safe relative path with / separators. Semantic checks (no empty, . or .. segments, reserved names, trailing dot/space) are in PacketValidator."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8388608
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "maxLength": 71
+        }
+      }
+    },
+    "PermittedChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "operation"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260,
+          "pattern": "^[^/\\\\:][^\\\\:]*[^/\\\\:]$|^[^/\\\\:]$",
+          "description": "Safe relative path with / separators. Semantic checks (no empty, . or .. segments, reserved names, trailing dot/space) are in PacketValidator."
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "create",
+            "modify",
+            "delete"
+          ]
+        }
+      }
+    },
+    "AcceptanceCriterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "given",
+        "when",
+        "then",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$",
+          "maxLength": 64
+        },
+        "given": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "then": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "boundary-unit-test",
+              "unit-test",
+              "independent-consumer-test",
+              "integration-test",
+              "measurement",
+              "review"
+            ]
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "Destination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "mode"
+      ],
+      "properties": {
+        "agent": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "confined-tools",
+            "packet-only"
+          ]
+        }
+      }
+    },
+    "PacketBudgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxResultBytes",
+        "maxResultFiles",
+        "maxDurationSeconds"
+      ],
+      "properties": {
+        "maxResultBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432
+        },
+        "maxResultFiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "maxDurationSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        }
+      }
+    }
+  }
+}

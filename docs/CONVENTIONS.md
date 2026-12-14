@@ -17,7 +17,7 @@ These rules apply to every change in this repository. The four-project boundary 
 | Forum.Desktop | Core, Platform | Worker (it talks to Worker over authenticated IPC) |
 | Forum.Worker | BCL only; the public protocol is linked as source | Core, Platform, Desktop, Avalonia, EF Core, SQLite, Microsoft.Extensions.AI |
 
-No fifth production project, and no project compiles or embeds files from outside its own directory (linking source would bypass every reference check; the shared protocol path F05 introduces must be added to the test explicitly). Core and Worker add no shared framework (WPF, WinForms, ASP.NET Core). `tests/Forum.Architecture.Tests` enforces this against the project files, `Forum.slnx`, the committed lock files (every transitive project and package) and compiled assembly metadata. Change the table and the rule data together, through review.
+No fifth production project, and no project compiles or embeds files from outside its own directory, because linking source would bypass every reference check. The single approved exception is the public protocol in `src/Protocol/`, linked into Core and Worker with `<Compile Include="..\Protocol\**\*.cs" />` ([protocol v1](PROTOCOL-V1.md)). It may reference only the BCL, and Worker disables reflection-based JSON serialization. Core and Worker add no shared framework (WPF, WinForms, ASP.NET Core). `tests/Forum.Architecture.Tests` enforces this against the project files, `Forum.slnx`, the committed lock files (every transitive project and package) and compiled assembly metadata. Change the table and the rule data together, through review.
 
 ## Dependencies
 
