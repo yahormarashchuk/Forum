@@ -70,6 +70,11 @@ public sealed class RequirementLedger
             throw new ArgumentException("Requirement ID, normative text and stakeholder are required.", nameof(r));
         }
 
+        if (r.Id.Value.Length > 64 || r.Id.Value.Any(c => c is < '!' or > '~'))
+        {
+            throw new ArgumentException("Requirement ID must be 1-64 printable ASCII characters.", nameof(r));
+        }
+
         _ = r.SourceSpan.Validated();
     }
 }

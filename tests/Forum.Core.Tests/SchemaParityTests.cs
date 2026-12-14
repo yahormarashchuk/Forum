@@ -115,3 +115,85 @@ public sealed class SchemaParityTests
     private static string[] EnumNames(Type type) =>
         [.. type.GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => f.GetCustomAttribute<JsonStringEnumMemberNameAttribute>()!.Name)];
 }
+
+public sealed class SchemaPatternParityTests
+{
+    private static readonly Dictionary<string, string> Patterns = new(StringComparer.Ordinal)
+    {
+        ["SealedPacket.taskId"] = ProtocolPatterns.LocalId,
+        ["SealedPacket.buildRecipeId"] = ProtocolPatterns.LocalId,
+        ["SealedPacket.expiresAt"] = ProtocolPatterns.ExpiresAt,
+        ["PublicRequirement.id"] = ProtocolPatterns.LocalId,
+        ["InterfaceReference.name"] = ProtocolPatterns.ContractName,
+        ["InterfaceReference.version"] = ProtocolPatterns.Version,
+        ["DependencyInput.name"] = ProtocolPatterns.LocalId,
+        ["DependencyInput.digest"] = ProtocolPatterns.Digest,
+        ["InputFile.digest"] = ProtocolPatterns.Digest,
+        ["AcceptanceCriterion.id"] = ProtocolPatterns.LocalId,
+    };
+
+    // Paths carry a coarse schema pattern; segment and whole-path rules are semantic (PacketValidator).
+    private static readonly HashSet<string> PathFields = new(StringComparer.Ordinal)
+    {
+        "InterfaceReference.source", "InputFile.path", "PermittedChange.path",
+    };
+
+    [Fact]
+    public void EveryImplementationPatternEndsWithAbsoluteEndAnchor()
+    {
+        foreach (var pattern in typeof(ProtocolPatterns).GetFields().Select(f => (string)f.GetRawConstantValue()!))
+        {
+            Assert.StartsWith("^", pattern, StringComparison.Ordinal);
+            Assert.EndsWith(@"\z", pattern, StringComparison.Ordinal);
+            Assert.DoesNotContain("$", pattern, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void SchemaPatternsMatchTheImplementationAndNoneIsUnmapped()
+    {
+        var schema = Vectors.Schema();
+        var seen = new List<string>();
+        foreach (var (typeName, node) in Objects(schema))
+        {
+            foreach (var property in node.GetProperty("properties").EnumerateObject())
+            {
+                var key = typeName + "." + property.Name;
+                if (!property.Value.TryGetProperty("pattern", out var pattern) || PathFields.Contains(key))
+                {
+                    continue;
+                }
+
+                seen.Add(key);
+                Assert.True(Patterns.TryGetValue(key, out var expected), key + " has an unmapped schema pattern");
+                Assert.Equal(expected[..^2] + "$", pattern.GetString());
+            }
+        }
+
+        Assert.Equal(Patterns.Keys.Order(StringComparer.Ordinal), seen.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("SealedPacket", "revision", 1, ProtocolLimits.MaxRevision)]
+    [InlineData("InputFile", "size", 0, ProtocolLimits.MaxInputFileBytes)]
+    [InlineData("PacketBudgets", "maxResultBytes", 1, ProtocolLimits.MaxResultBytes)]
+    [InlineData("PacketBudgets", "maxResultFiles", 1, ProtocolLimits.MaxResultFiles)]
+    [InlineData("PacketBudgets", "maxDurationSeconds", 1, ProtocolLimits.MaxDurationSeconds)]
+    public void SchemaIntegerBoundsMatchTheImplementation(string typeName, string property, long minimum, long maximum)
+    {
+        var node = Objects(Vectors.Schema()).Single(o => o.Name == typeName).Node.GetProperty("properties").GetProperty(property);
+
+        Assert.Equal("integer", node.GetProperty("type").GetString());
+        Assert.Equal(minimum, node.GetProperty("minimum").GetInt64());
+        Assert.Equal(maximum, node.GetProperty("maximum").GetInt64());
+    }
+
+    private static IEnumerable<(string Name, System.Text.Json.JsonElement Node)> Objects(System.Text.Json.JsonElement schema)
+    {
+        yield return (nameof(SealedPacket), schema);
+        foreach (var definition in schema.GetProperty("$defs").EnumerateObject())
+        {
+            yield return (definition.Name, definition.Value);
+        }
+    }
+}

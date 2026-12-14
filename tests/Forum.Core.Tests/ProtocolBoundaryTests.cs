@@ -63,6 +63,14 @@ public sealed class ProtocolBoundaryTests
     }
 
     [Fact]
+    public void LedgerDiagnosticsAreNotProtocolDiagnostics()
+    {
+        // Gate findings name private requirement IDs; their type must not be relayable as a protocol message.
+        Assert.NotEqual("Forum.Protocol", typeof(LedgerDiagnostic).Namespace);
+        Assert.DoesNotContain(typeof(Diagnostic).GetProperties(), p => p.PropertyType == typeof(RequirementId?) || p.PropertyType == typeof(RequirementId));
+    }
+
+    [Fact]
     public void ProtocolSourceReferencesNoOtherForumNamespace()
     {
         var root = AppContext.BaseDirectory;
@@ -86,12 +94,13 @@ public sealed class ProtocolBoundaryTests
         var packet = Vectors.Valid("session-renewal");
         var (ledger, links) = LedgerFixtures.Accepted();
 
-        var result = ApprovalGate.Evaluate(packet, ledger, links);
+        var result = ApprovalGate.Evaluate(packet, ledger, links, LedgerFixtures.Now);
         var reencoded = PacketCodec.Encode(result.Packet!);
 
         Assert.DoesNotContain(LedgerFixtures.Canary, Encoding.UTF8.GetString(reencoded), StringComparison.Ordinal);
         Assert.Equal(packet, reencoded);
-        Assert.All(result.Diagnostics, d => Assert.DoesNotContain(LedgerFixtures.Canary, d.Message, StringComparison.Ordinal));
+        Assert.All(result.PacketDiagnostics, d => Assert.DoesNotContain(LedgerFixtures.Canary, d.Message, StringComparison.Ordinal));
+        Assert.All(result.LedgerDiagnostics, d => Assert.DoesNotContain(LedgerFixtures.Canary, d.Message, StringComparison.Ordinal));
     }
 
     [Fact]

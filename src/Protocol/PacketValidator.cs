@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Forum.Protocol;
@@ -8,7 +9,7 @@ public static partial class PacketValidator
 {
     private static readonly string[] ReservedDeviceNames =
         ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "CONIN$", "CONOUT$"];
+         "COM0", "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "CONIN$", "CONOUT$"];
 
     public static IReadOnlyList<Diagnostic> Validate(SealedPacket packet)
     {
@@ -43,6 +44,7 @@ public static partial class PacketValidator
         }
 
         var inputPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var exactInputPaths = new HashSet<string>(StringComparer.Ordinal);
         long totalInput = 0;
         for (var i = 0; i < packet.InputFiles.Count; i++)
         {
@@ -50,6 +52,7 @@ public static partial class PacketValidator
             var field = $"/inputFiles/{i}";
             RelativePath(f.Path, field + "/path", bag);
             Unique(inputPaths, f.Path, field + "/path", bag);
+            exactInputPaths.Add(f.Path);
             if (i > 0 && string.CompareOrdinal(packet.InputFiles[i - 1].Path, f.Path) >= 0)
             {
                 bag.Error(DiagnosticCodes.ManifestOrder, field + "/path", "Input files must be sorted by path in ordinal order.");
@@ -85,7 +88,7 @@ public static partial class PacketValidator
                 bag.Error(DiagnosticCodes.InvalidValue, field + "/version", "Interface version must be a short version token.");
             }
 
-            if (RelativePath(c.Source, field + "/source", bag) && !inputPaths.Contains(c.Source))
+            if (RelativePath(c.Source, field + "/source", bag) && !exactInputPaths.Contains(c.Source))
             {
                 bag.Error(DiagnosticCodes.ContractMissing, field + "/source", "Interface source bytes are not among the input files.");
             }
@@ -110,16 +113,17 @@ public static partial class PacketValidator
             }
 
             Unique(changePaths, change.Path, field + "/path", bag);
-            var exists = inputPaths.Contains(change.Path);
-            if (change.Operation == ChangeOperation.Create && exists)
+            if (change.Operation == ChangeOperation.Create && inputPaths.Contains(change.Path))
             {
-                bag.Error(DiagnosticCodes.ChangeConflict, field, "A created file must not already be an input file.");
+                bag.Error(DiagnosticCodes.ChangeConflict, field, "A created file must not already be an input file (in any letter case).");
             }
-            else if (change.Operation != ChangeOperation.Create && !exists)
+            else if (change.Operation != ChangeOperation.Create && !exactInputPaths.Contains(change.Path))
             {
-                bag.Error(DiagnosticCodes.ChangeConflict, field, "A modified or deleted file needs its preimage among the input files.");
+                bag.Error(DiagnosticCodes.ChangeConflict, field, "A modified or deleted file needs its preimage among the input files, with identical letter case.");
             }
         }
+
+        FileDirectoryCollisions(packet, bag);
 
         if (packet.PermittedChanges.Count > ProtocolLimits.MaxResultFiles)
         {
@@ -190,12 +194,13 @@ public static partial class PacketValidator
         foreach (var segment in path.Split('/'))
         {
             if (segment.Length == 0 || segment is "." or ".." || segment.EndsWith('.') || segment.EndsWith(' ')
-                || segment.StartsWith(' ') || !PathSegment().IsMatch(segment))
+                || segment.StartsWith(' ') || segment.StartsWith('-') || !PathSegment().IsMatch(segment))
             {
                 return false;
             }
 
-            var stem = segment.Split('.')[0];
+            // Windows resolves 'NUL', 'nul.txt' and (on some versions) 'NUL .cs' to devices.
+            var stem = segment.Split('.')[0].TrimEnd(' ');
             if (ReservedDeviceNames.Contains(stem, StringComparer.OrdinalIgnoreCase))
             {
                 return false;
@@ -203,6 +208,26 @@ public static partial class PacketValidator
         }
 
         return true;
+    }
+
+    /// <summary>A path may not be both a file and a parent directory of another path (case-insensitively).</summary>
+    private static void FileDirectoryCollisions(SealedPacket packet, DiagnosticBag bag)
+    {
+        var all = packet.InputFiles.Select(f => f.Path).Concat(packet.PermittedChanges.Select(c => c.Path))
+            .Where(IsSafeRelativePath).ToList();
+        var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in all)
+        {
+            for (var slash = path.IndexOf('/', StringComparison.Ordinal); slash > 0; slash = path.IndexOf('/', slash + 1))
+            {
+                directories.Add(path[..slash]);
+            }
+        }
+
+        foreach (var path in all.Where(directories.Contains).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            bag.Error(DiagnosticCodes.InvalidPath, "/permittedChanges", "A path is used both as a file and as a directory.");
+        }
     }
 
     private static bool RelativePath(string path, string field, DiagnosticBag bag)
@@ -257,28 +282,45 @@ public static partial class PacketValidator
 
         foreach (var rune in value.EnumerateRunes())
         {
-            var c = rune.Value;
-            if (c < 0x20 || c is 0x7F or (>= 0x80 and <= 0x9F) or (>= 0x200B and <= 0x200F) or (>= 0x202A and <= 0x202E)
-                or (>= 0x2066 and <= 0x2069) or 0xFEFF or 0x2028 or 0x2029)
+            if (IsHiddenOrControl(rune))
             {
-                bag.Error(DiagnosticCodes.UnsafeText, field, $"Text contains a control or invisible character U+{c:X4}.");
+                bag.Error(DiagnosticCodes.UnsafeText, field, $"Text contains a control, format or invisible character U+{rune.Value:X4}.");
                 return;
             }
         }
     }
 
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9._-]{0,63}$", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// Characters a reviewer cannot see or that reorder text: controls, line/paragraph separators, format
+    /// characters (bidi controls, zero-width, word joiner, soft hyphen, Unicode tags), private use,
+    /// surrogates, unassigned code points and other default-ignorable characters such as variation selectors.
+    /// </summary>
+    public static bool IsHiddenOrControl(Rune rune)
+    {
+        var c = rune.Value;
+        if (c is 0x034F or 0x115F or 0x1160 or 0x17B4 or 0x17B5 or 0x3164 or 0xFFA0
+            or (>= 0x180B and <= 0x180F) or (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0000 and <= 0xE0FFF))
+        {
+            return true;
+        }
+
+        return Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.PrivateUse or UnicodeCategory.Surrogate or UnicodeCategory.OtherNotAssigned
+            or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+    }
+
+    [GeneratedRegex(ProtocolPatterns.LocalId, RegexOptions.CultureInvariant)]
     private static partial Regex LocalIdPattern();
 
-    [GeneratedRegex("^sha256:[0-9a-f]{64}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(ProtocolPatterns.Digest, RegexOptions.CultureInvariant)]
     private static partial Regex DigestPattern();
 
-    [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_.]{0,127}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(ProtocolPatterns.ContractName, RegexOptions.CultureInvariant)]
     private static partial Regex ContractName();
 
-    [GeneratedRegex("^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(ProtocolPatterns.Version, RegexOptions.CultureInvariant)]
     private static partial Regex VersionToken();
 
-    [GeneratedRegex("^[A-Za-z0-9._ -]{1,255}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(ProtocolPatterns.PathSegment, RegexOptions.CultureInvariant)]
     private static partial Regex PathSegment();
 }

@@ -40,5 +40,7 @@ public sealed class LedgerTests
         Assert.Throws<ArgumentException>(() => RequirementLedger.Empty.Add(valid with { NormativeText = " " }));
         Assert.Throws<ArgumentException>(() => RequirementLedger.Empty.Add(valid with { Stakeholder = "" }));
         Assert.Throws<ArgumentOutOfRangeException>(() => RequirementLedger.Empty.Add(valid with { SourceSpan = new TextSpan(0, 0) }));
+        Assert.Throws<ArgumentException>(() => RequirementLedger.Empty.Add(valid with { Id = new RequirementId("R1\n") }));
+        Assert.Throws<ArgumentException>(() => RequirementLedger.Empty.Add(valid with { Id = new RequirementId(new string('R', 65)) }));
     }
 }

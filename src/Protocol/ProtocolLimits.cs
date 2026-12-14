@@ -72,3 +72,19 @@ public static class ProtocolLimits
         "AcceptanceCriterion.evidence",
     };
 }
+
+/// <summary>
+/// Regular expressions for protocol v1 strings, in .NET form. Every pattern ends in \z (never $, which in
+/// .NET also matches before a final newline). The schema carries the ECMA-262 form with $ instead of \z.
+/// </summary>
+public static class ProtocolPatterns
+{
+    public const string LocalId = @"^[A-Za-z][A-Za-z0-9._-]{0,63}\z";
+    public const string Digest = @"^sha256:[0-9a-f]{64}\z";
+    public const string ContractName = @"^[A-Za-z_][A-Za-z0-9_.]{0,127}\z";
+    public const string Version = @"^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}\z";
+    public const string ExpiresAt = @"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z";
+
+    /// <summary>One path segment; whole-path rules are in <see cref="PacketValidator.IsSafeRelativePath"/>.</summary>
+    public const string PathSegment = @"^[A-Za-z0-9._ -]{1,255}\z";
+}
