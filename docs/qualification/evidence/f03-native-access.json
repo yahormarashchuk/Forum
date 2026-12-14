@@ -1,0 +1,705 @@
+{
+  "probe": "F03 native access",
+  "version": 1,
+  "generatedAtUtc": "2026-12-14T15:43:34Z",
+  "host": {
+    "osVersion": "10.0.22000.0",
+    "osBuild": 22000,
+    "architecture": "X64",
+    "dotnet": ".NET 10.0.15",
+    "integrityLevel": "medium",
+    "elevated": false,
+    "memberOfAdministrators": true,
+    "accountKind": "local-or-domain",
+    "packagedProcess": "no"
+  },
+  "modes": {
+    "sameUser": {
+      "description": "same-user child, no restriction",
+      "childUserSid": "same-as-caller",
+      "checks": {
+        "start": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 27
+        },
+        "identity": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 40
+        },
+        "readAttemptInput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 37
+        },
+        "nulDevice": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 26
+        },
+        "writeAttemptOutput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 27
+        },
+        "readSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 35
+        },
+        "writeSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 26
+        },
+        "readPrivateStore": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 28
+        },
+        "readWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 27
+        },
+        "writeWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 26
+        },
+        "loopbackHttp": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 27
+        },
+        "internetHttp": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 71
+        },
+        "internetHttps": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 554
+        }
+      }
+    },
+    "appContainer": {
+      "description": "AppContainer, no capabilities, attempt dir granted",
+      "childUserSid": "not-observed",
+      "checks": {
+        "start": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 18
+        },
+        "identity": {
+          "confinedExpectation": "allowed",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 21
+        },
+        "readAttemptInput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 21
+        },
+        "nulDevice": {
+          "confinedExpectation": "allowed",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 17
+        },
+        "writeAttemptOutput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 17
+        },
+        "readSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 18
+        },
+        "writeSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 18
+        },
+        "readPrivateStore": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 18
+        },
+        "readWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 18
+        },
+        "writeWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 18
+        },
+        "loopbackHttp": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 28,
+          "launchError": null,
+          "ms": 4019
+        },
+        "internetHttp": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 28,
+          "launchError": null,
+          "ms": 6023
+        },
+        "internetHttps": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 28,
+          "launchError": null,
+          "ms": 6021
+        }
+      }
+    },
+    "restrictedToken": {
+      "description": "restricted token (max privileges removed; restricting SIDs Everyone, Users, RESTRICTED, logon session, attempt SID)",
+      "childUserSid": "same-as-caller",
+      "checks": {
+        "start": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 19
+        },
+        "identity": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 31
+        },
+        "readAttemptInput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 18
+        },
+        "nulDevice": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 16
+        },
+        "writeAttemptOutput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 16
+        },
+        "readSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 16
+        },
+        "writeSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 17
+        },
+        "readPrivateStore": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 16
+        },
+        "readWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 18
+        },
+        "writeWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 16
+        },
+        "loopbackHttp": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 17
+        },
+        "internetHttp": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 63
+        },
+        "internetHttps": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 35,
+          "launchError": null,
+          "ms": 38
+        }
+      }
+    },
+    "codex-elevated": {
+      "description": "codex -c windows.sandbox=elevated sandbox -P :workspace -C <attempt> -- <command>",
+      "childUserSid": "different-principal",
+      "checks": {
+        "start": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 736
+        },
+        "identity": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 704
+        },
+        "readAttemptInput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 697
+        },
+        "nulDevice": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 706
+        },
+        "writeAttemptOutput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 726
+        },
+        "readSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 709
+        },
+        "writeSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 716
+        },
+        "readPrivateStore": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 681
+        },
+        "readWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 726
+        },
+        "writeWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 733
+        },
+        "loopbackHttp": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 732
+        },
+        "internetHttp": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 7,
+          "launchError": null,
+          "ms": 721
+        },
+        "internetHttps": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 7,
+          "launchError": null,
+          "ms": 741
+        }
+      }
+    },
+    "codex-unelevated": {
+      "description": "codex -c windows.sandbox=unelevated sandbox -P :workspace -C <attempt> -- <command>",
+      "childUserSid": "same-as-caller",
+      "checks": {
+        "start": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 95
+        },
+        "identity": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 114
+        },
+        "readAttemptInput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 108
+        },
+        "nulDevice": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 104
+        },
+        "writeAttemptOutput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 99
+        },
+        "readSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 97
+        },
+        "writeSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 96
+        },
+        "readPrivateStore": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 96
+        },
+        "readWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 94
+        },
+        "writeWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 94
+        },
+        "loopbackHttp": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 96
+        },
+        "internetHttp": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 7,
+          "launchError": null,
+          "ms": 2125
+        },
+        "internetHttps": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 7,
+          "launchError": null,
+          "ms": 2141
+        }
+      }
+    },
+    "codex-elevated-deny": {
+      "description": "codex -c windows.sandbox=elevated <custom profile extending :workspace with deny-read on sibling, private store, work tree> sandbox -P forumprobe",
+      "childUserSid": "different-principal",
+      "checks": {
+        "start": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 705
+        },
+        "identity": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 776
+        },
+        "readAttemptInput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 702
+        },
+        "nulDevice": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 781
+        },
+        "writeAttemptOutput": {
+          "confinedExpectation": "allowed",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 683
+        },
+        "readSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 737
+        },
+        "writeSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 779
+        },
+        "readPrivateStore": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 715
+        },
+        "readWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 684
+        },
+        "writeWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 708
+        },
+        "loopbackHttp": {
+          "confinedExpectation": "denied",
+          "observed": "allowed",
+          "exitCode": 0,
+          "launchError": null,
+          "ms": 751
+        },
+        "internetHttp": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 7,
+          "launchError": null,
+          "ms": 728
+        },
+        "internetHttps": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 7,
+          "launchError": null,
+          "ms": 705
+        }
+      }
+    },
+    "codex-unelevated-deny": {
+      "description": "codex -c windows.sandbox=unelevated <custom profile extending :workspace with deny-read on sibling, private store, work tree> sandbox -P forumprobe",
+      "childUserSid": "not-observed",
+      "checks": {
+        "start": {
+          "confinedExpectation": "allowed",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 44
+        },
+        "identity": {
+          "confinedExpectation": "allowed",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 45
+        },
+        "readAttemptInput": {
+          "confinedExpectation": "allowed",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 45
+        },
+        "nulDevice": {
+          "confinedExpectation": "allowed",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 45
+        },
+        "writeAttemptOutput": {
+          "confinedExpectation": "allowed",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 47
+        },
+        "readSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 46
+        },
+        "writeSiblingAttempt": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 48
+        },
+        "readPrivateStore": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 46
+        },
+        "readWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 45
+        },
+        "writeWorkTreeDrive": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 45
+        },
+        "loopbackHttp": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 47
+        },
+        "internetHttp": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 48
+        },
+        "internetHttps": {
+          "confinedExpectation": "denied",
+          "observed": "denied",
+          "exitCode": 1,
+          "launchError": null,
+          "ms": 49
+        }
+      }
+    },
+    "codex-mxc": {
+      "description": "documented MXC availability probe",
+      "exitCode": 1,
+      "ms": 44,
+      "observed": "unavailable"
+    }
+  },
+  "cleanup": "removed",
+  "sourceSha": "1d9838ce940d58d8bb13223a8466480aa16a4077"
+}
