@@ -57,6 +57,29 @@ public sealed class CompilerRuleTests
     }
 
     [Fact]
+    public async Task CriticalLedgerTextReplacesALossyParaphraseWhileOtherStatementsStay()
+    {
+        var proposal = Proposal();
+        proposal["task"]!["requirements"] = JsonNode.Parse("""
+            [
+              {"kind": "functional", "statement": "Only the owner tenant may renew.", "requirementIds": ["R17.2"]},
+              {"kind": "non-functional", "statement": "Exactly one concurrent renewal wins.", "requirementIds": ["R20.1"]},
+              {"kind": "functional", "statement": "Expired sessions are rejected and tenants checked.", "requirementIds": ["R17.2", "R18.1"]}
+            ]
+            """);
+        var result = await Compile(proposal);
+        var packet = PacketProjector.Project(result.Draft!, SessionSlice.Request(), SessionSlice.Host).Packet!;
+
+        var ledger = SessionSlice.Ledger();
+        Assert.Equal(
+            [ledger.CurrentOf(new("R17.2"))!.NormativeText, ledger.CurrentOf(new("R18.1"))!.NormativeText, "Exactly one concurrent renewal wins."],
+            packet.Requirements.Select(r => r.Statement));
+        Assert.Equal(["Q1", "Q2", "Q3"], packet.Requirements.Select(r => r.Id));
+        Assert.Equal(RequirementKind.NonFunctional, packet.Requirements[2].Kind);
+        Assert.Contains("submitted tenant ID is untrusted", packet.Requirements[0].Statement, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task CitingOutOfScopeOrUnknownRequirementsIsRejected()
     {
         var proposal = Proposal();

@@ -1,0 +1,15 @@
+driver live
+case missing-fact
+model qwen3:14b
+inputTokens 1437
+outputTokens 1107
+primaryLatencyMs 27581.4
+compileWallMs 27635.3
+requestBytes 5701
+responseBytes 5019
+ready False
+sealed 
+packetBytes 
+approved False
+compileDiagnostics MISSING_FACT,CLARIFICATION_NEEDED
+projectionDiagnostics 

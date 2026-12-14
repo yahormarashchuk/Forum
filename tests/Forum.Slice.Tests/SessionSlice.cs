@@ -32,7 +32,7 @@ internal static class SessionSlice
     public static SourceCatalog Catalog(Func<string, string?>? edit = null)
     {
         CatalogFile File(string path, string description, string text) =>
-            new(path, [.. Encoding.UTF8.GetBytes(edit is null ? text : edit(path) ?? text)], description);
+            new(path, [.. Encoding.UTF8.GetBytes((edit is null ? text : edit(path) ?? text).ReplaceLineEndings("\n"))], description);
 
         return new(
         [

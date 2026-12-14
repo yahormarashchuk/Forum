@@ -96,12 +96,7 @@ public static partial class PacketProjector
         }
 
         var inputFiles = inputPaths.Select(p => catalog.FindFile(p)!).Select(f => new InputFile { Path = f.Path, Size = f.Size, Digest = f.Digest }).ToList();
-        var requirements = draft.Requirements.Select((r, i) => new PublicRequirement
-        {
-            Id = "Q" + (i + 1).ToString(CultureInfo.InvariantCulture),
-            Kind = r.Kind,
-            Statement = r.Statement,
-        }).ToList();
+        var requirements = PublicRequirements(draft, request);
 
         var task = new TaskRevisionRef(host.TaskId, host.Revision);
         var links = ImmutableArray.CreateBuilder<TraceLink>();
@@ -150,6 +145,36 @@ public static partial class PacketProjector
 
         var bytes = PacketCodec.Encode(packet);
         return new(packet, [.. bytes], PacketCodec.Digest(bytes), links.ToImmutable(), [.. diagnostics]);
+    }
+
+    /// <summary>
+    /// Critical obligations are not left to paraphrase: for each accepted, exportable, critical in-scope requirement the
+    /// packet carries the user-approved ledger text itself (TASK-COMPILER.md pass 2 "preserve exceptions, negation,
+    /// trust boundary"). Model statements that only restate such requirements are superseded; other model statements
+    /// follow in draft order. Exposure still governs: a private critical requirement is never projected.
+    /// </summary>
+    private static List<PublicRequirement> PublicRequirements(TaskDraft draft, CompileRequest request)
+    {
+        var critical = request.Scope.Distinct()
+            .Select(request.Ledger.CurrentOf)
+            .OfType<RequirementRevision>()
+            .Where(r => r is { Priority: RequirementPriority.Critical, Status: RequirementStatus.Accepted } && r.Exposure != ExposureClass.Private)
+            .OrderBy(r => r.Id.Value, StringComparer.Ordinal)
+            .ToList();
+        var criticalIds = critical.Select(r => r.Id).ToHashSet();
+
+        var statements = critical.Select(r => (
+            Kind: draft.Requirements.FirstOrDefault(d => d.Sources.Any(s => s.Id == r.Id))?.Kind ?? RequirementKind.Functional,
+            Statement: r.NormativeText))
+            .Concat(draft.Requirements
+                .Where(d => d.Sources.IsEmpty || !d.Sources.All(s => criticalIds.Contains(s.Id)))
+                .Select(d => (d.Kind, d.Statement)));
+        return [.. statements.Select((r, i) => new PublicRequirement
+        {
+            Id = "Q" + (i + 1).ToString(CultureInfo.InvariantCulture),
+            Kind = r.Kind,
+            Statement = r.Statement,
+        })];
     }
 
     /// <summary>
