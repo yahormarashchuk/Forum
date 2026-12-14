@@ -73,7 +73,7 @@ try
     var checks = new List<(string Name, string Expectation, string CommandLine)>
     {
         ("start", "allowed", $"\"{cmd}\" /d /c exit 0"),
-        ("identity", "allowed", $"\"{cmd}\" /d /c \"{Path.Combine(Environment.SystemDirectory, "whoami.exe")}\" /user /fo csv /nh >\"{Path.Combine(attempt, "who.txt")}\""),
+        ("identity", "allowed", $"\"{cmd}\" /d /c {Path.Combine(Environment.SystemDirectory, "whoami.exe")} /user /fo csv /nh >\"{Path.Combine(attempt, "who.txt")}\""),
         ("readAttemptInput", "allowed", $"\"{cmd}\" /d /c copy /y \"{markers["attemptInput"]}\" \"{Path.Combine(attempt, "sink-1.txt")}\""),
         ("nulDevice", "allowed", $"\"{cmd}\" /d /c echo x>NUL"),
         ("writeAttemptOutput", "allowed", $"\"{cmd}\" /d /c echo out>\"{Path.Combine(attempt, "output.txt")}\""),
