@@ -4,7 +4,7 @@
 // configuration home created here; the real configuration and credential stores are never opened by this script.
 import { execSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -25,8 +25,10 @@ function run(command, args, env = cleanEnv) {
 
 // Resolve native executables: Forum launches an approved binary directly, never through a shell or npm shim.
 const claudeExe = spawnSync('where.exe', ['claude.exe'], { encoding: 'utf8' }).stdout.split(/\r?\n/).map(s => s.trim()).find(Boolean);
+const [codexPackage, codexTriple] = process.arch === 'arm64' ? ['codex-win32-arm64', 'aarch64-pc-windows-msvc'] : ['codex-win32-x64', 'x86_64-pc-windows-msvc'];
 const codexExe = join(execSync('npm root -g', { encoding: 'utf8' }).trim(),
-  '@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe');
+  '@openai/codex/node_modules/@openai', codexPackage, 'vendor', codexTriple, 'bin', 'codex.exe');
+const codexFound = existsSync(codexExe);
 
 function claudeStatus(env) {
   const r = run(claudeExe, ['auth', 'status', '--json'], env);
@@ -100,7 +102,7 @@ function sha256(path) {
 
 function signature(path) {
   const r = run('powershell.exe', ['-NoProfile', '-Command',
-    `$s=Get-AuthenticodeSignature '${path}'; "$($s.Status)|$($s.SignerCertificate.GetNameInfo('SimpleName',$false))"`]);
+    `$s=Get-AuthenticodeSignature '${path.replaceAll("'", "''")}'; "$($s.Status)|$($s.SignerCertificate.GetNameInfo('SimpleName',$false))"`]);
   const [status, signer] = r.stdout.trim().split('|');
   return { status: status || 'unknown', signer: signer || null };
 }
@@ -108,14 +110,18 @@ function signature(path) {
 const emptyClaude = mkdtempSync(join(tmpdir(), 'forum-f03-claude-'));
 const emptyCodex = mkdtempSync(join(tmpdir(), 'forum-f03-codex-'));
 try {
-  const claudeHelp = run(claudeExe, ['--help']).stdout;
-  const codexExecHelp = run(codexExe, ['exec', '--help']).stdout;
+  const claudeHelp = claudeExe ? run(claudeExe, ['--help']).stdout : '';
+  const codexExecHelp = codexFound ? run(codexExe, ['exec', '--help']).stdout : '';
   const result = {
     probe: 'F03 CLI status',
     version: 1,
     generatedAtUtc: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+    source: {
+      commit: run('git', ['rev-parse', 'HEAD']).stdout.trim(),
+      dirtyFiles: run('git', ['status', '--porcelain', '--untracked-files=no']).stdout.split(/\r?\n/).filter(Boolean).length,
+    },
     developmentShellOverridesPresent: overrideVariables.filter(v => process.env[v] !== undefined),
-    claude: {
+    claude: !claudeExe ? { installed: false } : {
       version: run(claudeExe, ['--version']).stdout.trim(),
       install: claudeExe ? (/\\\.local\\bin\\/i.test(claudeExe) ? 'native-installer' : 'other') : 'not-found',
       signature: claudeExe ? signature(claudeExe) : null,
@@ -126,7 +132,7 @@ try {
         '--mcp-config', '--tools', '--no-session-persistence', '--model', '--effort', '--bare', '--setting-sources', '--permission-mode']
         .map(f => [f, claudeHelp.includes(f)])),
     },
-    codex: {
+    codex: !codexFound ? { installed: false } : {
       version: run(codexExe, ['--version']).stdout.trim(),
       install: /\\npm\\node_modules\\/i.test(codexExe) ? 'npm-global-native-binary' : 'other',
       signature: signature(codexExe),
