@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Product rules, ledger, compiler, scheduler decisions and ports. No host IO, UI or storage packages. -->
+  <PropertyGroup>
+    <RootNamespace>Forum.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

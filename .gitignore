@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.binlog
+
+# IDE and user state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Local Claude Code settings stay on the developer machine
+.claude/settings.local.json

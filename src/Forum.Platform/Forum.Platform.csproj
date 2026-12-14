@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Host IO: SQLite, primary HTTP transport, indexing, per-user storage, Git and the worker client. -->
+  <PropertyGroup>
+    <RootNamespace>Forum.Platform</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Forum.Core\Forum.Core.csproj" />
+  </ItemGroup>
+</Project>
