@@ -24,6 +24,9 @@ public sealed class ArchitectureRulesTests
     [InlineData("Forum.Core", "Microsoft.EntityFrameworkCore.Sqlite")]
     [InlineData("Forum.Core", "SQLitePCLRaw.bundle_e_sqlite3")]
     [InlineData("Forum.Platform", "Avalonia")]
+    [InlineData("Forum.Worker", "System.Data.SQLite")]
+    [InlineData("Forum.Worker", "OpenAI")]
+    [InlineData("Forum.Core", "Anthropic.SDK")]
     public void ForbiddenPackageIsReported(string project, string package)
     {
         Assert.Single(ArchitectureRules.Evaluate(project, [], [package]));
@@ -35,6 +38,21 @@ public sealed class ArchitectureRulesTests
         Assert.Empty(ArchitectureRules.Evaluate("Forum.Desktop", ["Forum.Core", "Forum.Platform"], ["Avalonia.Desktop"]));
         Assert.Empty(ArchitectureRules.Evaluate("Forum.Platform", ["Forum.Core"], ["Microsoft.Data.Sqlite.Core"]));
         Assert.Empty(ArchitectureRules.Evaluate("Forum.Worker", [], ["System.Text.Json", "AvaloniaLookalike"]));
+    }
+
+    [Theory]
+    [InlineData("Forum.Worker", "Microsoft.AspNetCore.App")]
+    [InlineData("Forum.Worker", "UseWPF")]
+    [InlineData("Forum.Core", "UseWindowsForms")]
+    public void ExtraSharedFrameworkIsReported(string project, string framework)
+    {
+        Assert.Single(ArchitectureRules.Evaluate(project, [], [], [framework]));
+    }
+
+    [Fact]
+    public void UnnamedSharedProjectIsReported()
+    {
+        Assert.Single(ArchitectureRules.Evaluate("Forum.Desktop", ["Forum.Core", "protocol"], []));
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 name: CI
 on:
+  schedule:
+    - cron: '17 5 * * 1'
   pull_request:
   push:
     branches: [main]
@@ -27,6 +29,9 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
       - name: Toolchain
         shell: pwsh
         run: |
@@ -68,7 +73,7 @@ jobs:
         if: success()
         shell: pwsh
         run: |
-          $graph = dotnet list Forum.slnx package --include-transitive --format json | ConvertFrom-Json
+          $graph = dotnet list Forum.slnx package --include-transitive --no-restore --format json | ConvertFrom-Json
           $rows = foreach ($p in $graph.projects) {
             $fw = @($p.frameworks)[0]
             $top = if ($fw -and $fw.topLevelPackages) { @($fw.topLevelPackages).Count } else { 0 }
