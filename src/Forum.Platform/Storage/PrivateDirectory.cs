@@ -57,6 +57,7 @@ internal static class PrivateDirectory
         return owner == identity.User || owner == identity.Owner;
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static SecurityIdentifier CurrentUser()
     {
         using var identity = WindowsIdentity.GetCurrent();
