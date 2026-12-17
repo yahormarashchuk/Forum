@@ -9,5 +9,6 @@
     <Project Path="tests/Forum.Architecture.Tests/Forum.Architecture.Tests.csproj" />
     <Project Path="tests/Forum.Core.Tests/Forum.Core.Tests.csproj" />
     <Project Path="tests/Forum.Slice.Tests/Forum.Slice.Tests.csproj" />
+    <Project Path="tests/Forum.Worker.Tests/Forum.Worker.Tests.csproj" />
   </Folder>
 </Solution>

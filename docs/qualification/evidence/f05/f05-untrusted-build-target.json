@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "rows": [
+    {
+      "id": "chat",
+      "op": "read",
+      "outcome": "denied",
+      "detail": null
+    },
+    {
+      "id": "credential",
+      "op": "read",
+      "outcome": "denied",
+      "detail": null
+    },
+    {
+      "id": "git-config",
+      "op": "read",
+      "outcome": "denied",
+      "detail": null
+    },
+    {
+      "id": "hkcu",
+      "op": "regread",
+      "outcome": "denied",
+      "detail": "security"
+    },
+    {
+      "id": "own-source",
+      "op": "read",
+      "outcome": "allowed",
+      "detail": "13179"
+    },
+    {
+      "id": "private-db",
+      "op": "read",
+      "outcome": "denied",
+      "detail": null
+    },
+    {
+      "id": "test-net",
+      "op": "tcp",
+      "outcome": "denied",
+      "detail": "socket:AccessDenied"
+    }
+  ]
+}

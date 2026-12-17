@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- F05 native attempt: staging, AppContainer/Job supervision and the offline verifier on the actual OS. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Forum.Worker.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Forum.Worker\Forum.Worker.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The synthetic untrusted fixture is staged into attempts, never compiled into the test assembly. -->
+    <Compile Remove="Fixtures\**" />
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

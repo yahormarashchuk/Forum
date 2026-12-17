@@ -13,6 +13,7 @@ public sealed class ProjectReferenceTests
         "tests/Forum.Architecture.Tests/Forum.Architecture.Tests.csproj",
         "tests/Forum.Core.Tests/Forum.Core.Tests.csproj",
         "tests/Forum.Slice.Tests/Forum.Slice.Tests.csproj",
+        "tests/Forum.Worker.Tests/Forum.Worker.Tests.csproj",
     ];
 
     public static TheoryData<string> Projects => [.. ArchitectureRules.AllowedProjectReferences.Keys.Order(StringComparer.Ordinal)];

@@ -4,3 +4,4 @@
 *.png binary
 *.ico binary
 docs/qualification/evidence/f04/** -text
+docs/qualification/evidence/f05/** -text
