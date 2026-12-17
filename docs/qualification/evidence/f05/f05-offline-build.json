@@ -1,0 +1,74 @@
+{
+  "recipe": "dotnet-build-offline-v1",
+  "status": "passed",
+  "sdk": "10.0.404",
+  "dotnetDigest": "sha256:abce6623a6729059cf39bb0f728c4a7804f625895099c88c17e6e704661e09eb",
+  "token": {
+    "isAppContainer": true,
+    "isLessPrivilegedAppContainer": true,
+    "appContainerSid": "per-attempt (S-1-15-2-\u2026)",
+    "capabilities": [
+      "S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681"
+    ],
+    "integrityLevel": "S-1-16-4096"
+  },
+  "manifest": {
+    "digest": "sha256:136c45bb1b715a83764b9f85b51cfa5e6eb0d8bf13fb376d5ad229a045ababe5",
+    "entries": [
+      {
+        "area": "src",
+        "path": "Fixture/Fixture.csproj",
+        "size": 3024,
+        "digest": "sha256:0b98045cc4e4f6952445484c7fbe9d3adfbd40da1ad1cb743861d08fc9a79818"
+      },
+      {
+        "area": "src",
+        "path": "Fixture/Program.cs",
+        "size": 13179,
+        "digest": "sha256:0a0f8a3cd834d58c29e8bb5ac9ac3eea9ce5a3c1eae63878a70ee6b391cf1f91"
+      },
+      {
+        "area": "src",
+        "path": "global.json",
+        "size": 105,
+        "digest": "sha256:1611fd8a78391a91ae11893b73f5eb4ab1ba64787a6d492d025a2ca5767de380"
+      },
+      {
+        "area": "tools",
+        "path": "nuget.config",
+        "size": 330,
+        "digest": "sha256:d2cd784c30bf48fe0ff409514f3821ed23a37d04ec41024fed0f31b06b68f8f8"
+      }
+    ],
+    "areaSddl": {
+      "home": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;;0x1201ff;;;ATTEMPT)(A;OICIIO;0x1301bf;;;ATTEMPT)",
+      "src": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;;0x1201ff;;;ATTEMPT)(A;OICIIO;0x1301bf;;;ATTEMPT)",
+      "tmp": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;;0x1201ff;;;ATTEMPT)(A;OICIIO;0x1301bf;;;ATTEMPT)",
+      "tools": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;OICI;0x1200a9;;;ATTEMPT)"
+    }
+  },
+  "snapshot": {
+    "clean": true,
+    "files": 31,
+    "added": 27
+  },
+  "processes": {
+    "total": 4,
+    "atMainExit": 0,
+    "remainingAfterTeardown": 0
+  },
+  "cleanup": {
+    "removed": true,
+    "attempts": 1,
+    "profileDeleteResult": 0
+  },
+  "spansMs": {
+    "staging": 10.8,
+    "jobLaunch": 4.9,
+    "verifierStartupToFirstOutput": 157.2,
+    "run": 2618.3,
+    "processExit": 0,
+    "cleanup": 12.2
+  },
+  "outputTail": "  Determining projects to restore...\r\n  Restored \u003Cfixture-root\u003E\\attempts\\t-a140101b8737\\src\\Fixture\\Fixture.csproj (in 60 ms).\r\n  Fixture -\u003E \u003Cfixture-root\u003E\\attempts\\t-a140101b8737\\src\\Fixture\\bin\\Release\\net10.0\\Fixture.dll\r\n\r\nBuild succeeded.\r\n    0 Warning(s)\r\n    0 Error(s)\r\n\r\nTime Elapsed 00:00:02.38\r\n"
+}

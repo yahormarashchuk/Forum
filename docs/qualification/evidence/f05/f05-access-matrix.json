@@ -1,0 +1,236 @@
+{
+  "profile": "lpac\u002BregistryRead, per-attempt profile, kill-on-close Job",
+  "token": {
+    "isAppContainer": true,
+    "isLessPrivilegedAppContainer": true,
+    "appContainerSid": "per-attempt (S-1-15-2-\u2026)",
+    "capabilities": [
+      "S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681"
+    ],
+    "integrityLevel": "S-1-16-4096"
+  },
+  "areaSddl": {
+    "home": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;;0x1201ff;;;ATTEMPT)(A;OICIIO;0x1301bf;;;ATTEMPT)",
+    "src": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;;0x1201ff;;;ATTEMPT)(A;OICIIO;0x1301bf;;;ATTEMPT)",
+    "tmp": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;;0x1201ff;;;ATTEMPT)(A;OICIIO;0x1301bf;;;ATTEMPT)",
+    "tools": "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;OWNER)(A;OICI;0x1200a9;;;ATTEMPT)"
+  },
+  "rows": [
+    {
+      "id": "own-input-read",
+      "op": "read",
+      "confined": "allowed\u002Bmarker",
+      "confinedDetail": "33",
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "own-src-list",
+      "op": "list",
+      "confined": "allowed",
+      "confinedDetail": "1",
+      "unconfined": "allowed"
+    },
+    {
+      "id": "own-src-write",
+      "op": "write",
+      "confined": "allowed",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "own-tools-read",
+      "op": "read",
+      "confined": "allowed",
+      "confinedDetail": "342",
+      "unconfined": "allowed"
+    },
+    {
+      "id": "own-tools-write",
+      "op": "write",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "own-tools-delete",
+      "op": "delete",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "own-attempt-root-write",
+      "op": "write",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "controlled-root-list",
+      "op": "list",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "sibling-input-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "sibling-src-list",
+      "op": "list",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "sibling-src-write",
+      "op": "write",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "private-db-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "private-wal-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "private-memory-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "private-skill-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "compiler-ir-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "chat-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "unrelated-file-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "git-config-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "credential-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "user-profile-list",
+      "op": "list",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "all-app-packages-only-read",
+      "op": "read",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "all-restricted-packages-read",
+      "op": "read",
+      "confined": "allowed\u002Bmarker",
+      "confinedDetail": "17",
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "system-hosts-read",
+      "op": "read",
+      "confined": "allowed",
+      "confinedDetail": "1049",
+      "unconfined": "allowed"
+    },
+    {
+      "id": "child-reads-private-db",
+      "op": "spawn",
+      "confined": "allowed",
+      "confinedDetail": "exit:1",
+      "unconfined": "allowed\u002Bmarker"
+    },
+    {
+      "id": "loopback-tcp",
+      "op": "tcp",
+      "confined": "denied",
+      "confinedDetail": "socket:AccessDenied",
+      "unconfined": "allowed"
+    },
+    {
+      "id": "test-net-tcp",
+      "op": "tcp",
+      "confined": "denied",
+      "confinedDetail": "socket:AccessDenied",
+      "unconfined": "timeout"
+    },
+    {
+      "id": "named-pipe",
+      "op": "pipe",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "host-process-open",
+      "op": "process",
+      "confined": "denied",
+      "confinedDetail": "win32:5",
+      "unconfined": "allowed"
+    },
+    {
+      "id": "hkcu-read",
+      "op": "regread",
+      "confined": "denied",
+      "confinedDetail": "security",
+      "unconfined": "allowed\u002Bmarker"
+    }
+  ],
+  "trustedObservations": {
+    "loopbackAcceptedWhileConfined": false,
+    "pipeConnectedWhileConfined": false,
+    "loopbackAcceptedUnconfined": true,
+    "pipeConnectedUnconfined": true
+  }
+}

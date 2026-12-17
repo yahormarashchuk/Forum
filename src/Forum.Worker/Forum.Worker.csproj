@@ -6,8 +6,13 @@
     <RootNamespace>Forum.Worker</RootNamespace>
     <!-- Only source-generated protocol metadata may serialize; no reflection fallback for arbitrary objects. -->
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- Source-generated P/Invoke (LibraryImport) for the native supervisor. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Protocol\**\*.cs" LinkBase="Protocol" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Forum.Worker.Tests" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,40 @@
+{
+  "note": "Warm launches of the synthetic probe (\u0027exit 0\u0027) through the real launcher. Staging includes profile creation and DACL setup; run is resume to main-process exit.",
+  "runs": [
+    {
+      "stagingMs": 9.51,
+      "jobLaunchMs": 4.24,
+      "runMs": 42.35,
+      "processExitMs": 0.02,
+      "cleanupMs": 5.21
+    },
+    {
+      "stagingMs": 8.66,
+      "jobLaunchMs": 4.17,
+      "runMs": 52.42,
+      "processExitMs": 0.04,
+      "cleanupMs": 5.63
+    },
+    {
+      "stagingMs": 8.65,
+      "jobLaunchMs": 4.34,
+      "runMs": 53.16,
+      "processExitMs": 0.02,
+      "cleanupMs": 5.41
+    },
+    {
+      "stagingMs": 8.92,
+      "jobLaunchMs": 4.25,
+      "runMs": 44.56,
+      "processExitMs": 0.02,
+      "cleanupMs": 4.98
+    },
+    {
+      "stagingMs": 8.65,
+      "jobLaunchMs": 4.55,
+      "runMs": 55.75,
+      "processExitMs": 0.03,
+      "cleanupMs": 7.43
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Synthetic untrusted fixture (F05). Staged as Fixture.csproj into a verifier workspace; never built in the repo. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <UseAppHost>false</UseAppHost>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(MSBuildProjectDirectory)/package.txt')">
+    <PackageReference Include="Forum.Fixture.Marker" Version="1.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(MSBuildProjectDirectory)/missing-package.txt')">
+    <PackageReference Include="Forum.Fixture.Absent" Version="1.0.0" />
+  </ItemGroup>
+  <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)/remote-source.txt')">
+    <!-- An untrusted project may try to add a remote source; TEST-NET-1 avoids any real lookup. -->
+    <RestoreAdditionalProjectSources>https://192.0.2.1/v3/index.json</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <!-- An untrusted inline task: starts a process directly (no cmd.exe), as arbitrary build code could. -->
+  <UsingTask TaskName="ForumRun" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Host ParameterType="System.String" Required="true" />
+      <Arguments ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Diagnostics" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var start = new ProcessStartInfo(Host, Arguments) { UseShellExecute = false, RedirectStandardOutput = true };
+        using (var process = Process.Start(start))
+        {
+          string line;
+          while ((line = process.StandardOutput.ReadLine()) != null) { Log.LogMessage(MessageImportance.High, line); }
+          process.WaitForExit();
+          if (process.ExitCode != 0) { Log.LogError("fixture exited with " + process.ExitCode); }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="ForumFixtureProbe" AfterTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)/probe.txt')">
+    <ForumRun Host="$(DOTNET_HOST_PATH)" Arguments="&quot;$(TargetPath)&quot; probe &quot;$(MSBuildProjectDirectory)/probe.txt&quot;" />
+  </Target>
+  <Target Name="ForumFixtureHold" AfterTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)/hold.txt')">
+    <ForumRun Host="$(DOTNET_HOST_PATH)" Arguments="&quot;$(TargetPath)&quot; hold &quot;$(MSBuildProjectDirectory)/pids&quot; 2 120" />
+  </Target>
+  <!-- Characterization: MSBuild Exec runs a drive-qualified temp batch through cmd.exe. -->
+  <Target Name="ForumFixtureExec" AfterTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)/exec.txt')">
+    <Exec Command="echo forum-exec-ran" />
+  </Target>
+</Project>
