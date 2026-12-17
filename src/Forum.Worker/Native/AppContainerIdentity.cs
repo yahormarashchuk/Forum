@@ -100,7 +100,13 @@ internal sealed class AppContainerIdentity : IDisposable
         return identity;
     }
 
-    public void Dispose()
+    public void Dispose() => Release(deleteProfile: true);
+
+    /// <summary>
+    /// Frees the in-process SIDs. Keeping the profile (for a quarantined workspace) keeps its name taken, so a reused
+    /// attempt id fails to create a profile instead of re-deriving the SID the quarantined ACEs still grant.
+    /// </summary>
+    public void Release(bool deleteProfile)
     {
         if (_deleted)
         {
@@ -108,7 +114,11 @@ internal sealed class AppContainerIdentity : IDisposable
         }
 
         _deleted = true;
-        DeleteResult = Interop.DeleteAppContainerProfile(Name);
+        if (deleteProfile)
+        {
+            DeleteResult = Interop.DeleteAppContainerProfile(Name);
+        }
+
         foreach (var block in _capabilitySidBlocks)
         {
             Interop.LocalFree(block);

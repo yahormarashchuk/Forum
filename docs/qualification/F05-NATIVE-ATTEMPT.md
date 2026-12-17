@@ -65,7 +65,8 @@ On an area root the attempt can list, create and delete children. It gets no `DE
 
 - **Deletion.** Cleanup deletes depth-first and removes links without following them. Failures are retried with bounded backoff, up to 5 attempts.
 - **Failure handling.** A cleanup failure is reported as `Quarantined`, with remaining entry count and error type (paths redacted). A later retry finishes it.
-- **Job not empty.** If teardown cannot confirm an empty Job, nothing is snapshotted or deleted: the result is `teardown_incomplete` with the directory quarantined (`JOB_NOT_EMPTY`), because a live process could swap entries under a delete.
+- **Job not empty.** If teardown cannot confirm an empty Job, nothing is snapshotted or deleted: the result is `teardown_incomplete` with the directory quarantined (`JOB_NOT_EMPTY`), because a live process could swap entries under a delete. The AppContainer profile is kept with it, so its name stays taken until host reconciliation removes both.
+- **Reporting.** The verifier status describes the build; cleanup is reported beside it (`cleanup.quarantined`, which a failed profile delete also sets). The host must act on that flag (F09) even when the status is `passed`.
 - **Profile.** The AppContainer profile is deleted and the HRESULT is recorded.
 
 ## Fixed Worker protocol `forum-worker/0.1`
@@ -164,7 +165,7 @@ These are spike measurements. F07 sets the budget from 50 cold and 100 warm runs
 4. **Job nesting depends on the parent Job.** The desktop supervisor's Job around the Worker must not set UI restrictions. Otherwise the Worker refuses every launch (`JOB_NESTING_UNSUPPORTED`) instead of running unnested.
 5. **NuGet refuses plain-HTTP sources** (`NU1302`) before any network attempt; the denial test therefore uses HTTPS.
 6. **No disk quota.** The Job bounds processes, memory and time, not bytes written. An attempt can fill the volume holding the controlled root until its deadline; the snapshot stops at 2 GiB. NTFS quotas need administrator setup and are not part of this profile; the host should put the controlled root where filling it cannot hurt the user, and F09 owns the free-space check.
-7. **Attempt ids must never repeat.** The AppContainer SID derives from the profile name. A quarantined workspace keeps ACEs for that SID, so the host must never reuse an attempt id (F09 journal).
+7. **Attempt ids must never repeat.** The AppContainer SID derives from the profile name. A quarantined workspace keeps ACEs for that SID; its profile is kept too, so profile creation for a reused id fails, but the host must still never reuse an attempt id (F09 journal).
 8. **64-bit only.** The token-attribute parsing uses the x64 layout; a 32-bit Worker refuses every launch (`TOKEN_UNREADABLE`). `PROCESSOR_ARCHITECTURE` follows the OS architecture.
 
 ## Carried items from F02–F04

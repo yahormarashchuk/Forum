@@ -371,8 +371,9 @@ internal sealed class AttemptWorkspace
     /// </summary>
     public CleanupResult Quarantine(AppContainerIdentity? identity, string reason)
     {
-        identity?.Dispose();
-        return new CleanupResult(false, 0, Directory.Exists(Root) ? CountEntries(Root) : 0, reason, identity?.DeleteResult);
+        // The profile stays with the quarantined directory; host reconciliation removes both.
+        identity?.Release(deleteProfile: false);
+        return new CleanupResult(false, 0, Directory.Exists(Root) ? CountEntries(Root) : 0, reason, null);
     }
 
     public static string Digest(ReadOnlySpan<byte> content) => "sha256:" + Convert.ToHexStringLower(SHA256.HashData(content));
