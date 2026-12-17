@@ -212,5 +212,12 @@ public sealed class ChatBranchTests
         Assert.Equal("Chat 2", seen[0]);
         Assert.Equal(7, seen.Distinct().Count());
         Assert.Equal(7, seen.Count);
+
+        // An exactly full last page carries no cursor to an empty page.
+        var first = await store.ListChatsAsync(null, 4, Token);
+        Assert.NotNull(first.Next);
+        var last = await store.ListChatsAsync(first.Next, 3, Token);
+        Assert.Equal(3, last.Chats.Length);
+        Assert.Null(last.Next);
     }
 }

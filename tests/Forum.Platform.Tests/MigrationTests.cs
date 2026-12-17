@@ -48,7 +48,8 @@ public sealed class MigrationTests
     public async Task AnUpgradeBacksUpOnlineAppliesTheNewMigrationAndKeepsHistory()
     {
         using var directory = Fixture();
-        await using (var store = ChatDatabase.Open(WithV2(directory.Options())))
+        var markerDuringUpgrade = false;
+        await using (var store = ChatDatabase.Open(WithV2(directory.Options(), afterMigrate: () => markerDuringUpgrade = File.Exists(Path.Join(directory.Path, ChatDatabase.RecoveryMarkerFileName)))))
         {
             Assert.Equal(StoreMode.ReadWrite, store.Mode);
             Assert.Equal([InitialMigration, TestAddsMessageTags.Id], store.AppliedMigrations);
@@ -67,6 +68,18 @@ public sealed class MigrationTests
 
         Assert.Equal("1", Sql.Scalar(directory.Database, "SELECT count(*) FROM pragma_table_info('Messages') WHERE name = 'Tags'"));
         Assert.Equal("ok", Sql.Scalar(directory.Database, "PRAGMA integrity_check"));
+        // The marker guarded the unverified window and was cleared once the upgrade checked out.
+        Assert.True(markerDuringUpgrade);
+        Assert.False(File.Exists(Path.Join(directory.Path, ChatDatabase.RecoveryMarkerFileName)));
+    }
+
+    [Fact]
+    public void AnUnreadableRecoveryMarkerFailsClosed()
+    {
+        using var directory = Fixture();
+        File.WriteAllText(Path.Join(directory.Path, ChatDatabase.RecoveryMarkerFileName), "{\"reason\":");
+        Assert.Equal("RECOVERY_MARKER_INVALID", Assert.Throws<ChatStoreException>(() => ChatDatabase.Open(WithV2(directory.Options()))).Code);
+        Assert.Equal(InitialMigration, Sql.Scalar(directory.Database, "SELECT group_concat(MigrationId) FROM __EFMigrationsHistory"));
     }
 
     [Fact]

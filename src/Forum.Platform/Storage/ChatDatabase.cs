@@ -97,6 +97,7 @@ public static class ChatDatabase
 
         // Stage a verified, flushed copy beside the database first; the live files are touched only once it exists.
         var database = Path.Join(directory, DatabaseFileName);
+        var marker = Path.Join(directory, RecoveryMarkerFileName);
         var staged = database + ".restore";
         using (var source = File.OpenRead(backupPath))
         using (var target = new FileStream(staged, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -112,11 +113,27 @@ public static class ChatDatabase
         }
 
         // The old WAL belongs to the old file and must never be replayed onto the restored one: remove it before
-        // the swap. A crash in between leaves the marker, so the next open is still recovery and restore can rerun.
+        // the swap. The marker is written first, so a crash in between opens as recovery on this backup and the
+        // restore can simply rerun.
+        WriteMarker(marker, "RESTORE_INTERRUPTED", backupPath, options.Time);
         File.Delete(database + "-wal");
         File.Delete(database + "-shm");
         File.Move(staged, database, overwrite: true);
-        File.Delete(Path.Join(directory, RecoveryMarkerFileName));
+        File.Delete(marker);
+    }
+
+    /// <summary>Writes the recovery marker atomically: a flushed temporary file moved over the old one.</summary>
+    private static void WriteMarker(string marker, string reason, string backup, TimeProvider time)
+    {
+        var record = new JsonObject { ["reason"] = reason, ["backup"] = backup, ["at"] = time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) };
+        var temporary = marker + ".tmp";
+        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(record.ToJsonString()));
+            stream.Flush(flushToDisk: true);
+        }
+
+        File.Move(temporary, marker, overwrite: true);
     }
 
     internal static string FileDigest(string path)
@@ -145,10 +162,24 @@ public static class ChatDatabase
         var marker = Path.Join(directory, RecoveryMarkerFileName);
         if (File.Exists(marker))
         {
-            // An earlier upgrade failed after changing this database. Stay read-only on its backup until restored.
-            var recorded = JsonNode.Parse(File.ReadAllText(marker))!;
-            var markedBackup = (string?)recorded["backup"];
-            return Recovery(options, directory, markedBackup ?? database, instanceLock, native, (string?)recorded["reason"] ?? "UPGRADE_FAILED", markedBackup, []);
+            // An earlier upgrade or restore failed or was interrupted after changing this database. Stay read-only on
+            // its backup until a restore completes.
+            JsonNode recorded;
+            try
+            {
+                recorded = JsonNode.Parse(File.ReadAllText(marker))!;
+            }
+            catch (System.Text.Json.JsonException e)
+            {
+                throw new ChatStoreException("RECOVERY_MARKER_INVALID", e);
+            }
+
+            if ((string?)recorded["backup"] is not { } markedBackup || (string?)recorded["reason"] is not { } markedReason)
+            {
+                throw new ChatStoreException("RECOVERY_MARKER_INVALID");
+            }
+
+            return Recovery(options, directory, markedBackup, instanceLock, native, markedReason, markedBackup, []);
         }
 
         var efOptions = SqliteSetup.Options(connectionString, options.JournalSizeLimitBytes, queryOnly: false, options.ConfigureEf);
@@ -186,6 +217,13 @@ public static class ChatDatabase
 
             try
             {
+                // Until verification passes, a kill leaves this marker: the next open is recovery on the backup,
+                // never read-write on a database whose upgrade was not checked.
+                if (backup is not null)
+                {
+                    WriteMarker(marker, "UPGRADE_INTERRUPTED", backup, options.Time);
+                }
+
                 using (var context = new ForumDbContext(efOptions))
                 {
                     context.Database.Migrate();
@@ -193,13 +231,13 @@ public static class ChatDatabase
 
                 options.AfterMigrate?.Invoke();
                 VerifyAfterUpgrade(efOptions, connectionString, options.JournalSizeLimitBytes);
+                File.Delete(marker);
             }
             catch (Exception e) when (backup is not null && e is not OutOfMemoryException)
             {
                 Release(connectionString);
                 var reason = "UPGRADE_FAILED:" + e.GetType().Name;
-                var record = new JsonObject { ["reason"] = reason, ["backup"] = backup, ["at"] = options.Time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) };
-                File.WriteAllText(marker, record.ToJsonString());
+                WriteMarker(marker, reason, backup, options.Time);
                 return Recovery(options, directory, backup, instanceLock, native, reason, backup, applied);
             }
 

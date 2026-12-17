@@ -103,11 +103,13 @@ public sealed class SqliteChatStore : IChatStore
                     ? context.Chats.FromSqlInterpolated($"""
                         SELECT * FROM "Chats"
                         WHERE "UpdatedAt" < {cursor.UpdatedAt.ToUnixTimeMilliseconds()} OR ("UpdatedAt" = {cursor.UpdatedAt.ToUnixTimeMilliseconds()} AND "Id" < {Key(cursor.Id)})
-                        ORDER BY "UpdatedAt" DESC, "Id" DESC LIMIT {size}
+                        ORDER BY "UpdatedAt" DESC, "Id" DESC LIMIT {size + 1}
                         """).AsNoTracking().ToList()
-                    : context.Chats.FromSqlInterpolated($"""SELECT * FROM "Chats" ORDER BY "UpdatedAt" DESC, "Id" DESC LIMIT {size}""").AsNoTracking().ToList();
-                var chats = rows.Select(ToChat).ToImmutableArray();
-                ChatCursor? next = rows.Count == size ? new ChatCursor(chats[^1].UpdatedAt, chats[^1].Id) : null;
+                    : context.Chats.FromSqlInterpolated($"""SELECT * FROM "Chats" ORDER BY "UpdatedAt" DESC, "Id" DESC LIMIT {size + 1}""").AsNoTracking().ToList();
+
+                // One extra row tells whether another page exists, so an exactly full last page has no cursor.
+                var chats = rows.Take(size).Select(ToChat).ToImmutableArray();
+                ChatCursor? next = rows.Count > size ? new ChatCursor(chats[^1].UpdatedAt, chats[^1].Id) : null;
                 return new ChatPage(chats, next);
             },
             cancellationToken);
@@ -328,18 +330,18 @@ public sealed class SqliteChatStore : IChatStore
     public StoreHealth Health() =>
         new(ChatDatabase.Length(DatabasePath), ChatDatabase.Length(DatabasePath + "-wal"), new DriveInfo(System.IO.Path.GetPathRoot(DatabasePath)!).AvailableFreeSpace);
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
-            return ValueTask.CompletedTask;
+            return;
         }
 
         if (_worker is not null)
         {
             try
             {
-                _worker.Run(() => Checkpoint(truncate: true), CancellationToken.None).GetAwaiter().GetResult();
+                await _worker.Run(() => Checkpoint(truncate: true), CancellationToken.None).ConfigureAwait(false);
             }
             catch (SqliteException)
             {
@@ -349,11 +351,15 @@ public sealed class SqliteChatStore : IChatStore
             _worker.Dispose();
         }
 
-        // Reads already started finish on their own connections before the pool and the lock are released.
-        SpinWait.SpinUntil(() => Volatile.Read(ref _activeReads) == 0, TimeSpan.FromSeconds(30));
+        // Reads already admitted finish on their own connections before the pool and the lock are released. A read
+        // registers before it checks for disposal, so none is admitted after this point.
+        for (var waited = 0; Volatile.Read(ref _activeReads) != 0 && waited < 3000; waited++)
+        {
+            await Task.Delay(10).ConfigureAwait(false);
+        }
+
         ChatDatabase.Release(_connectionString);
         _instanceLock.Dispose();
-        return ValueTask.CompletedTask;
     }
 
     internal void RecoverInterruptedTurns() =>
@@ -561,8 +567,13 @@ public sealed class SqliteChatStore : IChatStore
 
     private Task<T> Read<T>(Func<ForumDbContext, T> unit, CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         Interlocked.Increment(ref _activeReads);
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            Interlocked.Decrement(ref _activeReads);
+            throw new ObjectDisposedException(nameof(SqliteChatStore));
+        }
+
         return Task.Run(
             () =>
             {
