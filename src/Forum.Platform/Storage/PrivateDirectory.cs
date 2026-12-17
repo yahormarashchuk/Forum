@@ -51,6 +51,12 @@ internal static class PrivateDirectory
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool OwnedBySelf(SecurityIdentifier owner)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return owner == identity.User || owner == identity.Owner;
+    }
+
     public static SecurityIdentifier CurrentUser()
     {
         using var identity = WindowsIdentity.GetCurrent();
@@ -78,7 +84,10 @@ internal static class PrivateDirectory
         }
 
         var owner = directory.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
-        if (owner is not SecurityIdentifier sid || sid != CurrentUser())
+        // The user, or the default owner this process's own token stamps on new objects (BUILTIN\Administrators for an
+        // elevated token). Anything else was created by another principal. The protected DACL below then re-owns the
+        // directory to the user.
+        if (owner is not SecurityIdentifier sid || !OwnedBySelf(sid))
         {
             throw new ChatStoreException("DATA_DIRECTORY_OWNER_UNEXPECTED");
         }
