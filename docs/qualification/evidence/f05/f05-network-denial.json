@@ -1,10 +1,10 @@
 {
   "case": "untrusted project adds https://192.0.2.1/v3/index.json (TEST-NET-1, no DNS) as a restore source",
   "status": "passed",
-  "runMs": 8256.8,
+  "runMs": 9089.4,
   "nugetLines": [
-    "\u003Cfixture-root\u003E\\attempts\\t-94c06d4d221f\\src\\Fixture\\Fixture.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://192.0.2.1/v3/index.json.",
-    "\u003Cfixture-root\u003E\\attempts\\t-94c06d4d221f\\src\\Fixture\\Fixture.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://192.0.2.1/v3/index.json.",
-    "\u003Cfixture-root\u003E\\attempts\\t-94c06d4d221f\\src\\Fixture\\Fixture.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://192.0.2.1/v3/index.json."
+    "\u003Cfixture-root\u003E\\attempts\\t-a213da4856ac\\src\\Fixture\\Fixture.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://192.0.2.1/v3/index.json.",
+    "\u003Cfixture-root\u003E\\attempts\\t-a213da4856ac\\src\\Fixture\\Fixture.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://192.0.2.1/v3/index.json.",
+    "\u003Cfixture-root\u003E\\attempts\\t-a213da4856ac\\src\\Fixture\\Fixture.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://192.0.2.1/v3/index.json."
   ]
 }

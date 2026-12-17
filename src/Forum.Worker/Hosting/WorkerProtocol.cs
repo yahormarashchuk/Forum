@@ -46,6 +46,8 @@ internal static class WorkerProtocol
             { Nonce.Length: < 16 } => "NONCE_MISSING",
             { TimeoutSeconds: < 1 or > MaxTimeoutSeconds } => "TIMEOUT_OUT_OF_RANGE",
             { Sources.IsDefault: true } => "REQUEST_MALFORMED",
+            { } r when r.Sources.Any(s => s is null) || (r.Feed is { } feed && feed.Any(f => f is null)) => "REQUEST_MALFORMED",
+            { } r when !AttemptWorkspace.IsValidAttemptId(r.AttemptId) => "ATTEMPT_ID_INVALID",
             _ => null,
         };
         return error is null ? request : null;

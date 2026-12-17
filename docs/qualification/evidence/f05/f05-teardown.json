@@ -1,13 +1,13 @@
 {
   "case": "two Workers, each holding a confined tree (dotnet build -\u003E inline MSBuild task -\u003E fixture -\u003E 2 children); the survivor runs inside a supervisor-style outer Job; kill one Worker process only (TerminateProcess, not tree kill)",
   "killedTreeProcesses": 3,
-  "killedTreeExitedWithinMs": 4.6,
+  "killedTreeExitedWithinMs": 4.5,
   "otherTaskProcessesAliveAfterKill": 3,
   "otherTaskInsideOuterJob": true,
   "otherTaskCancel": {
     "status": "cancelled",
     "remainingAfterTeardown": 0,
-    "processExitMs": 3.0911,
+    "processExitMs": 3.0109,
     "cleanupRemoved": true
   },
   "killedWorkerResidue": {

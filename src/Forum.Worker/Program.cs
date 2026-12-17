@@ -75,7 +75,9 @@ internal static class Program
             Write(output, JsonSerializer.Serialize(new ErrorEventDto(Interlocked.Increment(ref started), request.AttemptId, e.Code), WorkerJsonContext.Default.ErrorEventDto));
             return Rejected;
         }
-        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
+#pragma warning disable CA1031 // The Worker's last line: any fault must become an event, not a silent exit.
+        catch (Exception e) when (e is not OutOfMemoryException)
+#pragma warning restore CA1031
         {
             // A Worker fault is reported, never silent; the Job already owns and terminates any launched tree. Native-layer
             // InvalidOperationException messages are fixed "<call> failed: <code>" strings and carry no paths.

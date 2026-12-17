@@ -18,6 +18,12 @@ internal sealed record TokenFacts(
 
     public static TokenFacts Read(IntPtr process)
     {
+        if (IntPtr.Size != 8)
+        {
+            // The TOKEN_SECURITY_ATTRIBUTE_V1 offsets below are the 64-bit layout; a 32-bit Worker cannot verify LPAC.
+            throw new InvalidOperationException("TokenFacts requires a 64-bit process.");
+        }
+
         if (!Interop.OpenProcessToken(process, Interop.TokenQuery, out var token))
         {
             throw AttemptJob.Failure("OpenProcessToken");

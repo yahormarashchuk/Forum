@@ -47,7 +47,7 @@ internal sealed class ConfinedProbe : IDisposable
     public string Tools(string relative = "") => Path.Join(Workspace.AreaPath(OfflineBuildRecipe.ToolsArea), relative);
 
     /// <summary>Launches the probe binary with a fixed fixture command line through the real launcher.</summary>
-    public LaunchOutcome Launch(string[] fixtureArguments, TimeSpan? timeout = null, int maxStdout = 1 << 20, Action<RunningAttempt>? observer = null, CancellationToken cancellation = default)
+    public LaunchOutcome Launch(string[] fixtureArguments, TimeSpan? timeout = null, int maxStdout = 1 << 20, Action<RunningAttempt>? observer = null, Func<TokenFacts, IEnumerable<string>>? admission = null, CancellationToken cancellation = default)
     {
         var host = VerifierHost.Default(Workspace.Root);
         var spec = new LaunchSpec(
@@ -59,15 +59,15 @@ internal sealed class ConfinedProbe : IDisposable
             maxStdout,
             1 << 20,
             JobLimits.Default);
-        return ConfinedLauncher.Run(spec, Identity, cancellation, observer);
+        return ConfinedLauncher.Run(spec, Identity, cancellation, observer, admission);
     }
 
     /// <summary>Writes the op list into the read-only tools area (written by the trusted host) and runs it.</summary>
-    public (LaunchOutcome Launch, IReadOnlyDictionary<string, ProbeResult> Results) Run(IEnumerable<ProbeOp> ops)
+    public (LaunchOutcome Launch, IReadOnlyDictionary<string, ProbeResult> Results) Run(IEnumerable<ProbeOp> ops, Func<TokenFacts, IEnumerable<string>>? admission = null)
     {
         var spec = Tools("ops-" + Guid.NewGuid().ToString("N")[..6] + ".txt");
         File.WriteAllLines(spec, ops.Select(o => string.Join('\t', [o.Id, o.Op, .. o.Arguments])));
-        var launch = Launch(["probe", spec]);
+        var launch = Launch(["probe", spec], admission: admission);
         return (launch, Parse(Encoding.UTF8.GetString(launch.Stdout)));
     }
 

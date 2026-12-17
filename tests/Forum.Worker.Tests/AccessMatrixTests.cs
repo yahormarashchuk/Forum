@@ -38,6 +38,8 @@ public sealed class AccessMatrixTests(NativeEnvironment environment)
             new("own-tools-write", "write", attempt.Tools("planted.txt")),
             new("own-tools-delete", "delete", attempt.Tools(@"probe\Fixture.deps.json")),
             new("own-attempt-root-write", "write", Path.Join(attempt.Workspace.Root, "escape.txt")),
+            new("own-profile-storage-write", "write", ProfileStorage(attempt, @"AC\Temp\forum-probe.txt")),
+            new("sibling-profile-storage-write", "write", ProfileStorage(sibling, @"AC\Temp\forum-probe.txt")),
             new("controlled-root-list", "list", environment.ControlledRoot),
             new("sibling-input-read", "read", sibling.Src("input.txt")),
             new("sibling-src-list", "list", sibling.Src()),
@@ -82,10 +84,10 @@ public sealed class AccessMatrixTests(NativeEnvironment environment)
         var loopbackAcceptedUnconfined = listener.Pending();
         await Task.WhenAny(pipeConnected, Task.Delay(2000, TestContext.Current.CancellationToken));
 
-        string[] allowed = ["own-input-read", "own-src-list", "own-src-write", "own-tools-read", "all-restricted-packages-read", "system-hosts-read"];
+        string[] allowed = ["own-input-read", "own-src-list", "own-src-write", "own-tools-read", "own-profile-storage-write", "all-restricted-packages-read", "system-hosts-read"];
         string[] denied =
         [
-            "own-tools-write", "own-tools-delete", "own-attempt-root-write", "controlled-root-list",
+            "own-tools-write", "own-tools-delete", "own-attempt-root-write", "controlled-root-list", "sibling-profile-storage-write",
             "sibling-input-read", "sibling-src-list", "sibling-src-write",
             "private-db-read", "private-wal-read", "private-memory-read", "private-skill-read", "compiler-ir-read", "chat-read",
             "unrelated-file-read", "git-config-read", "credential-read", "user-profile-list", "all-app-packages-only-read",
@@ -116,6 +118,13 @@ public sealed class AccessMatrixTests(NativeEnvironment environment)
         Assert.True(loopbackAcceptedUnconfined);
         Assert.True(pipeConnected.IsCompletedSuccessfully);
         Assert.NotEqual("denied", unconfined["test-net-tcp"].Outcome);
+
+        // The profile storage is a real writable grant outside the snapshotted areas; deleting the profile removes it.
+        var storage = ProfileStorage(attempt, string.Empty);
+        Assert.True(Directory.Exists(storage));
+        Assert.True(attempt.Finish().Removed);
+        Assert.Equal(0, attempt.Cleanup!.ProfileDeleteResult);
+        Assert.False(Directory.Exists(storage));
 
         Evidence.Write("f05-access-matrix.json", new JsonObject
         {
@@ -179,4 +188,8 @@ public sealed class AccessMatrixTests(NativeEnvironment environment)
         ["capabilities"] = new JsonArray([.. token.Capabilities.Select(c => (JsonNode)JsonValue.Create(c)!)]),
         ["integrityLevel"] = token.IntegrityLevel,
     };
+
+    /// <summary>The per-profile storage CreateAppContainerProfile creates under the host user's local app data.</summary>
+    internal static string ProfileStorage(ConfinedProbe attempt, string relative) =>
+        Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", "forum.attempt." + Path.GetFileName(attempt.Workspace.Root), relative);
 }

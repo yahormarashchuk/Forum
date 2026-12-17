@@ -83,6 +83,32 @@ public sealed class LifecycleTests(NativeEnvironment environment)
     }
 
     [Fact]
+    public void AnAdmissionMismatchOnTheLiveTokenTerminatesTheSuspendedProcessBeforeItRuns()
+    {
+        using var attempt = ConfinedProbe.Create(environment);
+        TokenFacts? seen = null;
+        var (launch, results) = attempt.Run(
+            [new ProbeOp("side-effect", "write", attempt.Src("ran.txt"))],
+            admission: token =>
+            {
+                seen = token;
+                return ["TEST_FORCED_MISMATCH"];
+            });
+
+        Assert.Equal(LaunchStatus.Refused, launch.Status);
+        Assert.Equal(["TEST_FORCED_MISMATCH"], launch.Violations);
+        Assert.NotNull(seen);
+        Assert.True(seen.IsAppContainer);
+        Assert.True(launch.AssignedAtCreation);
+        Assert.NotEqual(0, launch.ProcessId);
+        Assert.Null(launch.ExitCode);
+        Assert.Empty(launch.Stdout);
+        Assert.Empty(results);
+        Assert.Equal(0u, launch.RemainingAfterTeardown);
+        Assert.False(File.Exists(attempt.Src("ran.txt")));
+    }
+
+    [Fact]
     public void AStragglerLeftAfterTheMainProcessExitsIsTerminated()
     {
         using var attempt = ConfinedProbe.Create(environment);

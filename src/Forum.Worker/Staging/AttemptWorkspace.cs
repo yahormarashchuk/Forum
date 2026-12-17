@@ -39,6 +39,7 @@ internal enum SnapshotIssueKind
     HardLink,
     AlternateStream,
     TooManyEntries,
+    TooManyBytes,
     Unreadable,
 }
 
@@ -61,7 +62,8 @@ internal sealed record WorkspaceSnapshot(ImmutableArray<ManifestEntry> Files, Im
 
 internal sealed record CleanupResult(bool Removed, int Attempts, int RemainingEntries, string? LastError, int? ProfileDeleteResult)
 {
-    public bool Quarantined => !Removed;
+    /// <summary>The directory or the AppContainer profile (whose storage the attempt could write) is still present.</summary>
+    public bool Quarantined => !Removed || ProfileDeleteResult is not (null or 0);
 }
 
 internal sealed class StagingException(string code, string detail) : Exception(code + ": " + detail)
@@ -76,6 +78,9 @@ internal sealed class StagingException(string code, string detail) : Exception(c
 internal sealed class AttemptWorkspace
 {
     public const int MaxSnapshotEntries = 50_000;
+
+    /// <summary>The snapshot stops hashing past this many bytes; the attempt is then not clean.</summary>
+    public const long MaxSnapshotBytes = 2L << 30;
 
     private static readonly FileSystemRights AreaSelfModify =
         FileSystemRights.ReadAndExecute | FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories
@@ -131,11 +136,15 @@ internal sealed class AttemptWorkspace
         return full;
     }
 
+    /// <summary>Attempt ids are 1–40 characters of [a-z0-9-]; the host must never reuse one (the AppContainer SID derives from it).</summary>
+    public static bool IsValidAttemptId(string? attemptId) =>
+        !string.IsNullOrEmpty(attemptId) && attemptId.Length <= 40 && attemptId.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
+
     public static AttemptWorkspace Create(string controlledRoot, string attemptId, SecurityIdentifier attemptSid, IEnumerable<WorkspaceArea> areas)
     {
         ArgumentNullException.ThrowIfNull(attemptSid);
         ArgumentNullException.ThrowIfNull(areas);
-        if (string.IsNullOrEmpty(attemptId) || attemptId.Length > 40 || !attemptId.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
+        if (!IsValidAttemptId(attemptId))
         {
             throw new StagingException("ATTEMPT_ID_INVALID", attemptId ?? string.Empty);
         }
@@ -257,6 +266,7 @@ internal sealed class AttemptWorkspace
         var files = ImmutableArray.CreateBuilder<ManifestEntry>();
         var issues = ImmutableArray.CreateBuilder<SnapshotIssue>();
         var visited = 0;
+        var hashed = 0L;
         foreach (var area in _areas)
         {
             var pending = new Stack<(string Native, string Relative)>();
@@ -299,7 +309,14 @@ internal sealed class AttemptWorkspace
                             continue;
                         }
 
-                        files.Add(new ManifestEntry(area.Name, path, RandomAccess.GetLength(handle), Digest(handle)));
+                        var length = RandomAccess.GetLength(handle);
+                        if ((hashed += length) > MaxSnapshotBytes)
+                        {
+                            issues.Add(new SnapshotIssue(SnapshotIssueKind.TooManyBytes, area.Name, path));
+                            return Finish(files, issues);
+                        }
+
+                        files.Add(new ManifestEntry(area.Name, path, length, Digest(handle)));
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
@@ -346,6 +363,16 @@ internal sealed class AttemptWorkspace
         identity?.Dispose();
         var remaining = Directory.Exists(Root) ? CountEntries(Root) : 0;
         return new CleanupResult(!Directory.Exists(Root), tries, remaining, lastError, identity?.DeleteResult);
+    }
+
+    /// <summary>
+    /// Leaves the attempt directory untouched for a fenced retry, used when the Job could not be confirmed empty:
+    /// a live process could still swap entries under a delete.
+    /// </summary>
+    public CleanupResult Quarantine(AppContainerIdentity? identity, string reason)
+    {
+        identity?.Dispose();
+        return new CleanupResult(false, 0, Directory.Exists(Root) ? CountEntries(Root) : 0, reason, identity?.DeleteResult);
     }
 
     public static string Digest(ReadOnlySpan<byte> content) => "sha256:" + Convert.ToHexStringLower(SHA256.HashData(content));

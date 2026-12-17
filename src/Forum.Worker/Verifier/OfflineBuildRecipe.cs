@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Forum.Worker.Native;
@@ -97,6 +98,11 @@ internal static class OfflineBuildRecipe
             return Failed("DOTNET_UNAVAILABLE");
         }
 
+        if (!AttemptWorkspace.IsValidAttemptId(request.AttemptId))
+        {
+            return Failed("ATTEMPT_ID_INVALID");
+        }
+
         var clock = Stopwatch.StartNew();
         AppContainerIdentity identity;
         try
@@ -127,12 +133,12 @@ internal static class OfflineBuildRecipe
 
             var snapshot = launch.RemainingAfterTeardown == 0 ? workspace.Snapshot() : null;
             var cleanupClock = Stopwatch.StartNew();
-            var cleanup = workspace.Cleanup(identity);
+            var cleanup = launch.RemainingAfterTeardown == 0 ? workspace.Cleanup(identity) : workspace.Quarantine(identity, "JOB_NOT_EMPTY");
             var status = launch switch
             {
                 { Status: LaunchStatus.Refused } => "refused",
                 { RemainingAfterTeardown: > 0 } => "teardown_incomplete",
-                { Status: LaunchStatus.Exited, ExitCode: 0 } when snapshot is { Clean: true } => "passed",
+                { Status: LaunchStatus.Exited, ExitCode: 0 } when snapshot is { Clean: true } && snapshot.Changes.All(c => c.Kind == ChangeKind.Added) => "passed",
                 { Status: LaunchStatus.Exited, ExitCode: 0 } => "workspace_violation",
                 { Status: LaunchStatus.Exited } => "failed",
                 { Status: LaunchStatus.TimedOut } => "timeout",
@@ -223,7 +229,7 @@ internal static class OfflineBuildRecipe
             ["ProgramData"] = home,
             ["ProgramFiles"] = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ProgramFiles),
             ["NUMBER_OF_PROCESSORS"] = System.Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture),
-            ["PROCESSOR_ARCHITECTURE"] = "AMD64",
+            ["PROCESSOR_ARCHITECTURE"] = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "ARM64" : "AMD64",
             ["OS"] = "Windows_NT",
             ["DOTNET_CLI_HOME"] = home,
             ["NUGET_PACKAGES"] = Path.Join(home, ".nuget", "packages"),

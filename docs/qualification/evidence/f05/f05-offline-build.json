@@ -13,7 +13,7 @@
     "integrityLevel": "S-1-16-4096"
   },
   "manifest": {
-    "digest": "sha256:136c45bb1b715a83764b9f85b51cfa5e6eb0d8bf13fb376d5ad229a045ababe5",
+    "digest": "sha256:281fbaef14741befc00c9bf2e66cf45df5f258c479337258c2caa0bb98b0d31c",
     "entries": [
       {
         "area": "src",
@@ -37,7 +37,7 @@
         "area": "tools",
         "path": "nuget.config",
         "size": 330,
-        "digest": "sha256:d2cd784c30bf48fe0ff409514f3821ed23a37d04ec41024fed0f31b06b68f8f8"
+        "digest": "sha256:0144cd672a03d3b1eaa4680c3bcb9284ec5eba43fdebdbab8907c61ae0bfa465"
       }
     ],
     "areaSddl": {
@@ -63,12 +63,12 @@
     "profileDeleteResult": 0
   },
   "spansMs": {
-    "staging": 10.8,
-    "jobLaunch": 4.9,
-    "verifierStartupToFirstOutput": 157.2,
-    "run": 2618.3,
+    "staging": 12.3,
+    "jobLaunch": 4.8,
+    "verifierStartupToFirstOutput": 151.7,
+    "run": 2715.1,
     "processExit": 0,
-    "cleanup": 12.2
+    "cleanup": 14.1
   },
-  "outputTail": "  Determining projects to restore...\r\n  Restored \u003Cfixture-root\u003E\\attempts\\t-a140101b8737\\src\\Fixture\\Fixture.csproj (in 60 ms).\r\n  Fixture -\u003E \u003Cfixture-root\u003E\\attempts\\t-a140101b8737\\src\\Fixture\\bin\\Release\\net10.0\\Fixture.dll\r\n\r\nBuild succeeded.\r\n    0 Warning(s)\r\n    0 Error(s)\r\n\r\nTime Elapsed 00:00:02.38\r\n"
+  "outputTail": "  Determining projects to restore...\r\n  Restored \u003Cfixture-root\u003E\\attempts\\t-95ac7506c03c\\src\\Fixture\\Fixture.csproj (in 52 ms).\r\n  Fixture -\u003E \u003Cfixture-root\u003E\\attempts\\t-95ac7506c03c\\src\\Fixture\\bin\\Release\\net10.0\\Fixture.dll\r\n\r\nBuild succeeded.\r\n    0 Warning(s)\r\n    0 Error(s)\r\n\r\nTime Elapsed 00:00:02.49\r\n"
 }

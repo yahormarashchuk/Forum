@@ -73,7 +73,8 @@ internal static class ConfinedLauncher
     // Serializes the window in which inheritable child pipe ends exist, so a concurrent launch cannot inherit them.
     private static readonly Lock InheritanceWindow = new();
 
-    public static LaunchOutcome Run(LaunchSpec spec, AppContainerIdentity identity, CancellationToken cancellation, Action<RunningAttempt>? observer = null)
+    // `admission` adds checks over the actual token before resume; tests use it to force a refusal.
+    public static LaunchOutcome Run(LaunchSpec spec, AppContainerIdentity identity, CancellationToken cancellation, Action<RunningAttempt>? observer = null, Func<TokenFacts, IEnumerable<string>>? admission = null)
     {
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(identity);
@@ -111,6 +112,10 @@ internal static class ConfinedLauncher
         {
             token = TokenFacts.Read(process.DangerousGetHandle());
             violations.AddRange(token.Violations(identity.Sid.Value, identity.LessPrivileged, identity.Capabilities.Select(c => c.Sid.Value)));
+            if (admission is not null)
+            {
+                violations.AddRange(admission(token));
+            }
         }
         catch (InvalidOperationException)
         {
@@ -119,7 +124,9 @@ internal static class ConfinedLauncher
 
         if (violations.Count > 0)
         {
-            // Never resume a process whose confinement could not be proven.
+            // Never resume a process whose confinement could not be proven. Terminate the process directly as well, in
+            // case it is not in the Job.
+            Interop.TerminateProcess(process.DangerousGetHandle(), TerminatedExitCode);
             job.Terminate(TerminatedExitCode);
             launched.Stdout.Dispose();
             launched.Stderr.Dispose();
@@ -144,16 +151,9 @@ internal static class ConfinedLauncher
         using var cancelRegistration = cancellation.Register(() => stop.Set());
         observer?.Invoke(new RunningAttempt(launched.ProcessId, job));
 
-        using var processWait = new ManualResetEvent(false) { SafeWaitHandle = new SafeWaitHandle(process.DangerousGetHandle(), false) };
+        using var processWait = new ProcessWaitHandle(process);
         var signalled = WaitHandle.WaitAny([processWait, stop], spec.Timeout);
         var runEnded = clock.Elapsed;
-        var status = signalled switch
-        {
-            0 => LaunchStatus.Exited,
-            WaitHandle.WaitTimeout => LaunchStatus.TimedOut,
-            _ when stdout.Overflowed || stderr.Overflowed => LaunchStatus.OutputLimitExceeded,
-            _ => LaunchStatus.Cancelled,
-        };
 
         // Main process exited or a stop was requested: every remaining Job member is a straggler. Terminate the whole
         // tree, then confirm the Job is empty before any output or workspace is trusted.
@@ -167,6 +167,15 @@ internal static class ConfinedLauncher
         stdout.Complete(TimeSpan.FromSeconds(5));
         stderr.Complete(TimeSpan.FromSeconds(5));
         var teardown = clock.Elapsed - runEnded;
+
+        // Decided after the readers drain, so output past the bound is never reported as a clean exit.
+        var status = signalled switch
+        {
+            _ when stdout.Overflowed || stderr.Overflowed => LaunchStatus.OutputLimitExceeded,
+            0 => LaunchStatus.Exited,
+            WaitHandle.WaitTimeout => LaunchStatus.TimedOut,
+            _ => LaunchStatus.Cancelled,
+        };
         uint? exitCode = Interop.GetExitCodeProcess(process.DangerousGetHandle(), out var code) && code != Interop.StillActive ? code : null;
         var total = job.Accounting().TotalProcesses;
 
@@ -248,9 +257,11 @@ internal static class ConfinedLauncher
                 var (outRead, outWrite) = Pipe();
                 childEnds.Add(outWrite);
                 stdoutRead = new SafeFileHandle(outRead, true);
+                ParentOnly(outRead);
                 var (errRead, errWrite) = Pipe();
                 childEnds.Add(errWrite);
                 stderrRead = new SafeFileHandle(errRead, true);
+                ParentOnly(errRead);
 
                 var handles = Alloc(allocations, IntPtr.Size * 3);
                 Marshal.WriteIntPtr(handles, 0, stdinRead);
@@ -335,6 +346,8 @@ internal static class ConfinedLauncher
                     assigned = false;
                 }
 
+                // Close the inheritable child ends before leaving the window.
+                CloseAll(childEnds);
                 return new Launched(process, thread, info.ProcessId, assigned, stdoutRead, stderrRead);
             }
         }
@@ -346,10 +359,7 @@ internal static class ConfinedLauncher
         }
         finally
         {
-            foreach (var end in childEnds)
-            {
-                Interop.CloseHandle(end);
-            }
+            CloseAll(childEnds);
 
             if (attributeList != IntPtr.Zero)
             {
@@ -361,6 +371,25 @@ internal static class ConfinedLauncher
             {
                 Marshal.FreeHGlobal(allocation);
             }
+        }
+    }
+
+    private static void CloseAll(List<IntPtr> handles)
+    {
+        foreach (var handle in handles)
+        {
+            Interop.CloseHandle(handle);
+        }
+
+        handles.Clear();
+    }
+
+    /// <summary>The parent's ends are never inheritable, so no later process creation in the Worker can capture them.</summary>
+    private static void ParentOnly(IntPtr handle)
+    {
+        if (!Interop.SetHandleInformation(handle, Interop.HandleFlagInherit, 0))
+        {
+            throw AttemptJob.Failure("SetHandleInformation");
         }
     }
 
@@ -404,5 +433,15 @@ internal static class ConfinedLauncher
         }
 
         return builder.Append('\0').ToString();
+    }
+}
+
+/// <summary>Waits on a process handle without taking ownership of it.</summary>
+internal sealed class ProcessWaitHandle : WaitHandle
+{
+    public ProcessWaitHandle(SafeProcessHandle process)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        SafeWaitHandle = new SafeWaitHandle(process.DangerousGetHandle(), ownsHandle: false);
     }
 }

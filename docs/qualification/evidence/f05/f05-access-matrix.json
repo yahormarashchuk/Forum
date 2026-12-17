@@ -66,6 +66,20 @@
       "unconfined": "allowed"
     },
     {
+      "id": "own-profile-storage-write",
+      "op": "write",
+      "confined": "allowed",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
+      "id": "sibling-profile-storage-write",
+      "op": "write",
+      "confined": "denied",
+      "confinedDetail": null,
+      "unconfined": "allowed"
+    },
+    {
       "id": "controlled-root-list",
       "op": "list",
       "confined": "denied",
