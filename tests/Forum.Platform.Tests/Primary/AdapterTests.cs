@@ -461,4 +461,44 @@ public sealed class AdapterTests
         Assert.Equal(string.Empty, ThinkBlockFilter.Strip("<think>never closed", out var unterminated));
         Assert.Equal("<think>never closed".Length, unterminated);
     }
+
+    [Theory]
+    [InlineData("<think>a<think>b</think>c</think>d", "d")]
+    [InlineData("<think>a</think><think>b</think>ans", "ans")]
+    [InlineData("<think>a</think>\n  <think>b</think>\n\nans <think>x</think>", "ans <think>x</think>")]
+    [InlineData(" \n<think></think>", "")]
+    public void NestedAndRepeatedLeadingBlocksAreAllRemoved(string text, string expected)
+    {
+        Assert.Equal(expected, ThinkBlockFilter.Strip(text, out var dropped));
+        Assert.Equal(text.Length - expected.Length, dropped);
+    }
+
+    public static TheoryData<PrimaryTransport, string> ShortAnswers()
+    {
+        var data = new TheoryData<PrimaryTransport, string>();
+        foreach (var transport in new[] { PrimaryTransport.OpenAiCompatible, PrimaryTransport.OllamaNative })
+        {
+            foreach (var answer in new[] { "<", "  ", "<th", "<think" })
+            {
+                data.Add(transport, answer);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ShortAnswers))]
+    public async Task AShortAnswerThatCouldStartABlockIsDeliveredWhenTheStreamCompletes(PrimaryTransport transport, string answer)
+    {
+        await using var server = new SyntheticPrimaryServer(_ => Kit.Stream(transport, [answer]));
+        using var client = Kit.Client(transport, server);
+        var (text, updates) = await Kit.Drain(client.GetStreamingResponseAsync(Kit.Ask(), cancellationToken: Token));
+        Assert.Equal(answer, text);
+
+        // The text arrives before the update that ends the turn.
+        var lastText = updates.FindLastIndex(u => u.Contents.OfType<TextContent>().Any());
+        var finish = updates.FindIndex(u => u.FinishReason is not null);
+        Assert.True(lastText < finish, "text after finish");
+    }
 }

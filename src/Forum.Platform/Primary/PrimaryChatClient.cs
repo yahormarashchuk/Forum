@@ -370,13 +370,14 @@ internal sealed class ThinkBlockFilter
 
     private readonly StringBuilder _pending = new();
     private State _state;
+    private int _depth;
+    private bool _afterBlock;
     private int _dropped;
 
     private enum State
     {
         Deciding,
         Inside,
-        AfterBlock,
         PassThrough,
     }
 
@@ -390,55 +391,68 @@ internal sealed class ThinkBlockFilter
 
     public string Push(string text)
     {
-        switch (_state)
+        if (_state == State.PassThrough)
         {
-            case State.PassThrough:
-                return text;
-            case State.Deciding:
-                _pending.Append(text);
-                var buffered = _pending.ToString();
+            return text;
+        }
+
+        _pending.Append(text);
+        var visible = new StringBuilder();
+        while (true)
+        {
+            var buffered = _pending.ToString();
+            if (_state == State.Deciding)
+            {
+                // Leading blocks, one after another (interleaved thinking), each optionally preceded by whitespace.
                 var trimmed = buffered.TrimStart();
                 if (trimmed.StartsWith(Open, StringComparison.Ordinal))
                 {
                     _dropped += buffered.Length - trimmed.Length + Open.Length;
-                    _pending.Clear();
+                    _pending.Clear().Append(trimmed, Open.Length, trimmed.Length - Open.Length);
                     _state = State.Inside;
-                    return Push(trimmed[Open.Length..]);
+                    _depth = 1;
+                    continue;
                 }
 
-                if ((trimmed.Length < Open.Length && Open.StartsWith(trimmed, StringComparison.Ordinal) && buffered.Length <= MaxLeadingWhitespace))
+                if (trimmed.Length < Open.Length && Open.StartsWith(trimmed, StringComparison.Ordinal) && buffered.Length <= MaxLeadingWhitespace)
                 {
-                    return string.Empty;
+                    return visible.ToString();
                 }
 
                 _pending.Clear();
                 _state = State.PassThrough;
-                return buffered;
-            case State.Inside:
-                _pending.Append(text);
-                var inside = _pending.ToString();
-                var end = inside.IndexOf(Close, StringComparison.Ordinal);
-                if (end < 0)
+                return visible.Append(Release(buffered)).ToString();
+            }
+
+            // Inside a block: track nesting so an inner close tag does not end it early.
+            var open = buffered.IndexOf(Open, StringComparison.Ordinal);
+            var close = buffered.IndexOf(Close, StringComparison.Ordinal);
+            if (close >= 0 && (open < 0 || close < open))
+            {
+                _dropped += close + Close.Length;
+                _pending.Remove(0, close + Close.Length);
+                if (--_depth == 0)
                 {
-                    // Keep only what could still be the start of the closing tag.
-                    var keep = Math.Min(inside.Length, Close.Length - 1);
-                    _dropped += inside.Length - keep;
-                    _pending.Clear().Append(inside, inside.Length - keep, keep);
-                    return string.Empty;
+                    _state = State.Deciding;
+                    _afterBlock = true;
                 }
 
-                _dropped += end + Close.Length;
-                _pending.Clear();
-                _state = State.AfterBlock;
-                return Push(inside[(end + Close.Length)..]);
-            default:
-                var rest = text.TrimStart();
-                if (rest.Length > 0)
-                {
-                    _state = State.PassThrough;
-                }
+                continue;
+            }
 
-                return rest;
+            if (open >= 0)
+            {
+                _dropped += open + Open.Length;
+                _pending.Remove(0, open + Open.Length);
+                _depth++;
+                continue;
+            }
+
+            // Keep only what could still be the start of a tag.
+            var keep = Math.Min(buffered.Length, Close.Length - 1);
+            _dropped += buffered.Length - keep;
+            _pending.Remove(0, buffered.Length - keep);
+            return visible.ToString();
         }
     }
 
@@ -446,14 +460,15 @@ internal sealed class ThinkBlockFilter
     {
         var pending = _pending.ToString();
         _pending.Clear();
-        if (_state == State.Inside)
+        var state = _state;
+        _state = State.PassThrough;
+        if (state == State.Inside)
         {
             _dropped += pending.Length;
             return string.Empty;
         }
 
-        _state = State.PassThrough;
-        return pending;
+        return state == State.Deciding ? Release(pending) : pending;
     }
 
     public int TakeDropped()
@@ -461,6 +476,19 @@ internal sealed class ThinkBlockFilter
         var dropped = _dropped;
         _dropped = 0;
         return dropped;
+    }
+
+    /// <summary>Text after a removed block loses its leading whitespace, which is counted as dropped.</summary>
+    private string Release(string text)
+    {
+        if (!_afterBlock)
+        {
+            return text;
+        }
+
+        var trimmed = text.TrimStart();
+        _dropped += text.Length - trimmed.Length;
+        return trimmed;
     }
 }
 

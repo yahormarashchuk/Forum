@@ -126,7 +126,7 @@ public static class StructuredReply
         var instruction = new ChatMessage(ChatRole.User, "The previous answer did not match the required JSON schema. Problems: " + string.Join("; ", diagnostics) + ". Return only one corrected JSON value that matches the schema, with no other text.");
         foreach (var cap in new[] { MaxRepairEchoChars, 16 * 1024, 4 * 1024, 1024, 0 })
         {
-            var echo = new ChatMessage(ChatRole.Assistant, answer.Length > cap ? answer[..cap] : answer);
+            var echo = new ChatMessage(ChatRole.Assistant, Cut(answer, cap));
             ChatMessage[] repair = [echo, instruction];
             try
             {
@@ -139,6 +139,17 @@ public static class StructuredReply
         }
 
         return null;
+    }
+
+    /// <summary>At most <paramref name="cap"/> characters, never splitting a surrogate pair.</summary>
+    private static string Cut(string text, int cap)
+    {
+        if (text.Length <= cap)
+        {
+            return text;
+        }
+
+        return text[..(cap > 0 && char.IsHighSurrogate(text[cap - 1]) ? cap - 1 : cap)];
     }
 
     /// <summary>

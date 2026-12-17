@@ -223,6 +223,8 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
 
             if (data.Trim() == "[DONE]")
             {
+                // Text held back while deciding on a reasoning block is released before the stream ends.
+                FlushText(output);
                 Done = true;
                 if (_calls.Count > 0)
                 {
@@ -250,6 +252,8 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
 
                 if (Finish(Wire.String(choice, "finish_reason")) is { } finish)
                 {
+                    // The answer is complete: release any text held while deciding on a reasoning block.
+                    FlushText(output);
                     _finish = finish;
                     if (_calls.Count == 0)
                     {

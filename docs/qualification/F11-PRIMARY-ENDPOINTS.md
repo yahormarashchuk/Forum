@@ -34,7 +34,7 @@ F11 adds a profile registry, two wire adapters (OpenAI-compatible and native Oll
 | Criterion | Evidence |
 |---|---|
 | Both profiles complete a synthetic turn | `TurnTests.BothProfilesCompleteATurnIntoTheStore` (both transports, real store, paced stream): `Completed`, text and usage stored, one request. Live: 5 turns per protocol completed (`f11-live-*.json`) |
-| Both profiles cancel a synthetic turn | `TurnTests.BothProfilesCancelATurnAndCloseTheConnectionPromptly`: `Cancelled`, `DeliveryUnknown`, the checkpointed prefix kept, socket closed. Synthetic: cancel→return **2.3–2.9 ms**, cancel→socket closed **0.11–0.78 ms** (`f11-synthetic-cancel-*.json`). Live: 3 cancels per protocol, cancel→return p50 **2.4–3.1 ms**, max 3.2 ms |
+| Both profiles cancel a synthetic turn | `TurnTests.BothProfilesCancelATurnAndCloseTheConnectionPromptly`: `Cancelled`, `DeliveryUnknown`, the checkpointed prefix kept, socket closed. Synthetic: cancel→return **2.3–2.9 ms**, cancel→socket closed **0.11–0.78 ms** (`f11-synthetic-cancel-*.json`). Live: 3 cancels per protocol, cancel→return p50 **3.1 ms**, max 4.4 ms |
 | Unsupported settings are visible | `ProberTests.ALimitedEndpointIsRecordedHonestly…`: seed `HTTP_STATUS_400`, schema failing, tools `no_tool_call`, stream usage absent, listing failing, effort disabled; the plan shows `seed: Dropped`, `reasoning_effort: Dropped (disabled in profile)`, `response_format: Downgraded`, `temperature: Sent (observed working)`, and the factory stops requesting stream usage |
 | Malformed schema output remains a draft | `PrimaryTests.AMalformedStructuredAnswerGetsOneRepairThenRemainsAnEditableDraft`: two calls, then `Draft` with diagnostics; a repairable answer succeeds on call two; JSON-mode fallback states the schema in the prompt |
 | Unknown delivery never triggers silent duplicate inference | `TurnTests.AnAmbiguousFailure…`: truncated stream → `Failed`, `STREAM_TRUNCATED`, `DeliveryUnknown`; same-ID resend → `ALREADY_RECORDED`; a reply interrupted by shutdown is `Partial` after restart and its resend starts nothing. **One request in total**. `RateLimitingCarriesRetryAfterAndIsNotRetried`; `ReadsAreRetriedWithBackoffButGenerationsAreNot` (9 generation probes → 9 requests despite 503s) |
@@ -68,10 +68,10 @@ Both protocols observed **all 13 capabilities working** (listing, text, usage, s
 
 | Latency (ms) | Native `/api/chat` | OpenAI-compatible `/v1` |
 |---|---|---|
-| Connect (pooled after the first) | 0.71 (n=1) | 0.49 (n=1) |
-| First token p50 / p95 | 28.2 / 38.3 | 30.5 / 40.4 |
-| Stream drain p50 / p95 | 45.2 / 45.6 | 45.4 / 48.4 |
-| Cancel → return p50 / max | 3.10 / 3.15 | 2.41 / 2.49 |
+| Connect (pooled after the first) | 0.58 (n=1) | 0.58 (n=1) |
+| First token p50 / p95 | 28.3 / 38.6 | 30.8 / 41.8 |
+| Stream drain p50 / p95 | 25.8 / 47.5 | 45.4 / 45.7 |
+| Cancel → return p50 / max | 3.13 / 4.40 | 3.12 / 3.15 |
 
 **Finding.** The first live probe of `/v1` without a reasoning setting reported text, streaming, JSON, schema and tools as *failing*. `qwen3` thinks by default there, and the 64-token probe budget went entirely to reasoning, which Forum drops. The observation was honest but measured a configuration the profile does not run. Probes now carry the profile's own reasoning setting (`ProbesRunWithTheProfilesOwnReasoningSetting`). A thinking model's profile must state its effort.
 
@@ -98,6 +98,12 @@ Nits fixed:
 - Event streams tolerate a byte order mark and a padded `[DONE]`.
 - Large tool-call indices cannot wrap.
 - The prober stops after an auth, rate-limit, TLS, redirect or connection failure, and reports the rest as `Unknown (skipped_after_…)`.
+
+A second review pass on `d4e1e28` confirmed these fixes. It found one regression: an answer still held back while the filter decided whether it opened with a reasoning block (`"<"`, whitespace, `"<th"`) was never flushed on normal completion. Held text is now released when the finish reason or end marker arrives, before the finish update. The same pass found that nested blocks and repeated leading blocks leaked. The filter now tracks nesting, re-enters detection after each block, and counts the trimmed whitespace as dropped. Other changes from that pass:
+- a repair echo never splits a surrogate pair;
+- an auth, TLS or connection failure on the model-listing request also halts probing (a listing 404 does not, because many servers have no listing).
+
+Tests: `AShortAnswerThatCouldStartABlockIsDelivered…` (both wires, order checked), `NestedAndRepeatedLeadingBlocksAreAllRemoved`.
 
 Not changed: bare-CR line endings in an event stream (no server observed using them; such a stream fails as malformed or truncated, never silently).
 

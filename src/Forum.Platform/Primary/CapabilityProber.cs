@@ -100,6 +100,10 @@ public sealed class CapabilityProber(TimeProvider time)
             {
                 var (ok, models, code) = await ReadAsync(() => client.ListModelsAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
                 Set(PrimaryCapability.ModelListing, ok, ok ? (models!.Value.Contains(p.Model) ? "listed" : "not_listed") : code!);
+                if (!ok && IsFatal(code!, generation: false))
+                {
+                    halted = code;
+                }
             }
         }
 
@@ -122,7 +126,7 @@ public sealed class CapabilityProber(TimeProvider time)
         {
             var (response, code) = await GenerateAsync(client, TextPrompt, Options(), cancellationToken).ConfigureAwait(false);
             Set(PrimaryCapability.TextReply, response is { Text.Length: > 0 }, response is null ? code! : response.Text.Length > 0 ? "nonempty" : "empty");
-            if (response is null && IsFatal(code!))
+            if (response is null && IsFatal(code!, generation: true))
             {
                 halted = code;
             }
@@ -250,11 +254,16 @@ public sealed class CapabilityProber(TimeProvider time)
         }
     }
 
-    private static bool IsFatal(string code) =>
+    /// <summary>
+    /// Failures that every later probe would repeat. A 404 counts only for generation: many servers simply do not
+    /// offer a model listing.
+    /// </summary>
+    private static bool IsFatal(string code, bool generation) =>
         code is PrimaryErrorCodes.ConnectFailed or PrimaryErrorCodes.ConnectTimeout or PrimaryErrorCodes.TlsRejected
         || code.StartsWith(PrimaryErrorCodes.RateLimited, StringComparison.Ordinal)
         || code.StartsWith(PrimaryErrorCodes.RedirectRefused, StringComparison.Ordinal)
-        || code is "HTTP_STATUS_401" or "HTTP_STATUS_403" or "HTTP_STATUS_404";
+        || code is "HTTP_STATUS_401" or "HTTP_STATUS_403"
+        || (generation && code == "HTTP_STATUS_404");
 
     private static bool IsObject(string text)
     {

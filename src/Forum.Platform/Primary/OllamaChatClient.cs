@@ -245,6 +245,8 @@ public sealed class OllamaChatClient : PrimaryChatClient
 
             if (Wire.Bool(chunk, "done") == true)
             {
+                // Text held back while deciding on a reasoning block is released before the stream ends.
+                FlushText(output);
                 Done = true;
                 output.Add(new ChatResponseUpdate(ChatRole.Assistant, [new UsageContent(Usage(chunk))])
                 {
