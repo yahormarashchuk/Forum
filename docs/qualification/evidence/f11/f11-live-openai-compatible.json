@@ -1,0 +1,82 @@
+{
+  "transport": "openai-compatible",
+  "destination": "http://127.0.0.1:11434",
+  "model": "qwen3:14b",
+  "serverVersion": null,
+  "adapter": "openai-compatible/1",
+  "recordedAt": "2026-12-17T17:25:38.6457794\u002B00:00",
+  "capabilities": {
+    "ModelListing": "ObservedWorking (listed)",
+    "TextReply": "ObservedWorking (nonempty)",
+    "Streaming": "ObservedWorking (deltas=1)",
+    "StreamTermination": "ObservedWorking (end_marker)",
+    "JsonMode": "ObservedWorking (object)",
+    "JsonSchema": "ObservedWorking (closed_schema_value)",
+    "ToolCalls": "ObservedWorking (arguments_valid)",
+    "Usage": "ObservedWorking (counts)",
+    "StreamUsage": "ObservedWorking (counts)",
+    "Temperature": "ObservedWorking (accepted)",
+    "TopP": "ObservedWorking (accepted)",
+    "Seed": "ObservedWorking (accepted)",
+    "ReasoningEffort": "ObservedWorking (accepted)"
+  },
+  "planDecisions": [
+    "reasoning_effort: Sent - observed working"
+  ],
+  "turns": {
+    "completed": 5,
+    "inputTokens": [
+      24,
+      24,
+      24,
+      24,
+      24
+    ],
+    "outputTokens": [
+      2,
+      3,
+      3,
+      3,
+      3
+    ]
+  },
+  "latencyMs": {
+    "connect": {
+      "n": 1,
+      "p50": 0.61,
+      "p95": 0.61,
+      "max": 0.61
+    },
+    "firstByte": {
+      "n": 6,
+      "p50": 30.64,
+      "p95": 41.32,
+      "max": 41.32
+    },
+    "firstToken": {
+      "n": 6,
+      "p50": 30.73,
+      "p95": 41.4,
+      "max": 41.4
+    },
+    "streamDrain": {
+      "n": 6,
+      "p50": 45.35,
+      "p95": 51.14,
+      "max": 51.14
+    },
+    "total": {
+      "n": 6,
+      "p50": 75.71,
+      "p95": 81.87,
+      "max": 81.87
+    },
+    "cancelToReturn": {
+      "n": 3,
+      "p50": 2.99,
+      "p95": 3.14,
+      "max": 3.14
+    }
+  },
+  "droppedReasoningChars": 0
+}

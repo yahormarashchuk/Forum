@@ -1,0 +1,7 @@
+{
+  "transport": "OpenAiCompatible",
+  "cancelToReturnMs": 2.42,
+  "cancelToSocketClosedMs": 0.15,
+  "storedStatus": "Cancelled",
+  "storedChars": 18
+}

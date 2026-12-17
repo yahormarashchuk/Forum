@@ -95,7 +95,8 @@ public sealed class OllamaChatClientTests
     {
         var stub = new Stub(HttpStatusCode.TemporaryRedirect, "", "http://example.com/api/chat");
         using var client = Client(stub);
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetResponseAsync([new(ChatRole.User, "u")], cancellationToken: TestContext.Current.CancellationToken));
+        var refused = await Assert.ThrowsAsync<Forum.Core.Primary.PrimaryEndpointException>(() => client.GetResponseAsync([new(ChatRole.User, "u")], cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal("REDIRECT_REFUSED", refused.Code);
         Assert.Equal(1, stub.Calls);
     }
 
@@ -109,6 +110,8 @@ public sealed class OllamaChatClientTests
     public async Task FailuresAndMalformedAnswersSurfaceAsRequestErrors(HttpStatusCode status, string body)
     {
         using var client = Client(new Stub(status, body), "https://primary.example/");
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetResponseAsync([new(ChatRole.User, "u")], cancellationToken: TestContext.Current.CancellationToken));
+        // A coded subtype of HttpRequestException, so transport-level callers (the F04 compiler) still catch it.
+        var failure = await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetResponseAsync([new(ChatRole.User, "u")], cancellationToken: TestContext.Current.CancellationToken));
+        Assert.IsType<Forum.Core.Primary.PrimaryEndpointException>(failure);
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Forum.Core.Chats;
+using Forum.Core.Primary;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,7 @@ public sealed record StoreHealth(long DatabaseBytes, long WalBytes, long FreeByt
 /// thread, each in its own short transaction with a fresh context; reads run on the thread pool with their own
 /// connections (WAL readers do not block the writer). Open it with <see cref="ChatDatabase.Open"/>.
 /// </summary>
-public sealed class SqliteChatStore : IChatStore
+public sealed partial class SqliteChatStore : IChatStore, IPrimaryProfileStore
 {
     private readonly ChatStoreOptions _options;
     private readonly DatabaseWorker? _worker;

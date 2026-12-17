@@ -16,6 +16,10 @@ public sealed class ForumDbContext(DbContextOptions<ForumDbContext> options) : D
 
     internal DbSet<TurnRow> Turns => Set<TurnRow>();
 
+    internal DbSet<PrimaryProfileRow> PrimaryProfiles => Set<PrimaryProfileRow>();
+
+    internal DbSet<CapabilityReportRow> CapabilityReports => Set<CapabilityReportRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -66,6 +70,34 @@ public sealed class ForumDbContext(DbContextOptions<ForumDbContext> options) : D
             turn.HasOne<ChatRow>().WithMany().HasForeignKey(t => t.ChatId).OnDelete(DeleteBehavior.Cascade);
             turn.HasOne<MessageRow>().WithMany().HasForeignKey(t => t.UserMessageId).OnDelete(DeleteBehavior.Restrict);
             turn.HasOne<MessageRow>().WithMany().HasForeignKey(t => t.AssistantMessageId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Primary profile registry (F11). The definition is the validated profile as JSON; it holds a vault
+        // reference for any secret, never the secret.
+        modelBuilder.Entity<PrimaryProfileRow>(profile =>
+        {
+            profile.ToTable("PrimaryProfiles", t =>
+            {
+                t.HasCheckConstraint("CK_PrimaryProfiles_Version", "\"Version\" >= 1");
+                t.HasCheckConstraint("CK_PrimaryProfiles_Definition", "length(\"Definition\") <= " + PrimaryProfileRow.MaxDefinitionLength);
+            });
+            profile.HasKey(p => p.Id);
+            profile.Property(p => p.Name).IsRequired().HasMaxLength(Forum.Core.Primary.PrimaryProfileRules.MaxNameLength);
+            profile.Property(p => p.Definition).IsRequired();
+            profile.Property(p => p.Fingerprint).IsRequired().HasMaxLength(71);
+            profile.Property(p => p.Version).IsConcurrencyToken();
+            profile.HasIndex(p => p.Name).IsUnique();
+        });
+
+        // Capability cache: one report per profile and cache key, expiring.
+        modelBuilder.Entity<CapabilityReportRow>(report =>
+        {
+            report.ToTable("CapabilityReports", t => t.HasCheckConstraint("CK_CapabilityReports_Report", "length(\"Report\") <= " + CapabilityReportRow.MaxReportLength));
+            report.HasKey(r => new { r.ProfileId, r.CacheKey });
+            report.Property(r => r.CacheKey).HasMaxLength(71);
+            report.Property(r => r.Report).IsRequired();
+            report.HasIndex(r => new { r.ProfileId, r.ExpiresAt });
+            report.HasOne<PrimaryProfileRow>().WithMany().HasForeignKey(r => r.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
@@ -132,6 +164,40 @@ internal sealed class TurnRow
     public string RequestDigest { get; set; } = string.Empty;
 
     public long CreatedAt { get; set; }
+}
+
+internal sealed class PrimaryProfileRow
+{
+    public const int MaxDefinitionLength = 64 * 1024;
+
+    public Guid Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Definition { get; set; } = string.Empty;
+
+    public string Fingerprint { get; set; } = string.Empty;
+
+    public long Version { get; set; }
+
+    public long CreatedAt { get; set; }
+
+    public long UpdatedAt { get; set; }
+}
+
+internal sealed class CapabilityReportRow
+{
+    public const int MaxReportLength = 256 * 1024;
+
+    public Guid ProfileId { get; set; }
+
+    public string CacheKey { get; set; } = string.Empty;
+
+    public string Report { get; set; } = string.Empty;
+
+    public long ObservedAt { get; set; }
+
+    public long ExpiresAt { get; set; }
 }
 
 /// <summary>Design-time factory for <c>dotnet ef migrations</c>; never used at run time.</summary>

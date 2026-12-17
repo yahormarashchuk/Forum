@@ -17,6 +17,35 @@ namespace Forum.Platform.Storage.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("Forum.Platform.Storage.CapabilityReportRow", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CacheKey")
+                        .HasMaxLength(71)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ExpiresAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ObservedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Report")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ProfileId", "CacheKey");
+
+                    b.HasIndex("ProfileId", "ExpiresAt");
+
+                    b.ToTable("CapabilityReports", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CapabilityReports_Report", "length(\"Report\") <= 262144");
+                        });
+                });
+
             modelBuilder.Entity("Forum.Platform.Storage.ChatRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -123,6 +152,49 @@ namespace Forum.Platform.Storage.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Forum.Platform.Storage.PrimaryProfileRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(71)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("PrimaryProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PrimaryProfiles_Definition", "length(\"Definition\") <= 65536");
+
+                            t.HasCheckConstraint("CK_PrimaryProfiles_Version", "\"Version\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Forum.Platform.Storage.TurnRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -167,6 +239,15 @@ namespace Forum.Platform.Storage.Migrations
                         {
                             t.HasCheckConstraint("CK_Turns_Kind", "\"Kind\" IN (1, 2, 3)");
                         });
+                });
+
+            modelBuilder.Entity("Forum.Platform.Storage.CapabilityReportRow", b =>
+                {
+                    b.HasOne("Forum.Platform.Storage.PrimaryProfileRow", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Forum.Platform.Storage.ChatRow", b =>
