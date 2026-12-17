@@ -5,3 +5,5 @@
 *.ico binary
 docs/qualification/evidence/f04/** -text
 docs/qualification/evidence/f05/** -text
+*.db binary
+docs/qualification/evidence/f10/** -text

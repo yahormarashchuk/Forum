@@ -4,6 +4,11 @@
     <RootNamespace>Forum.Platform</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Chat persistence: EF Core entities and migrations, raw parameterized SQL for keyset paths and CAS. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <InternalsVisibleTo Include="Forum.Platform.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Forum.Core\Forum.Core.csproj" />
   </ItemGroup>
 </Project>

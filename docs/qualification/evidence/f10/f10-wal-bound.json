@@ -1,0 +1,9 @@
+{
+  "commits": 800,
+  "bytesPerMessage": 4096,
+  "journalSizeLimitBytes": 1048576,
+  "passiveCheckpointEveryCommits": 32,
+  "peakWalBytes": 4115912,
+  "walBytesAfterTruncateCheckpoint": 0,
+  "databaseBytes": 4091904
+}

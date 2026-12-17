@@ -1,0 +1,8 @@
+{
+  "version": "3.54.0",
+  "sourceId": "2026-10-09 15:46:58 be8d059e9a49089ab2dce5ed26dd87aaf598fdc5fbe0b107c0dd758464bcd5e3",
+  "fts5": true,
+  "threadSafe": true,
+  "walResetFixed": true,
+  "package": "SQLitePCLRaw.lib.e_sqlite3 2.1.14.3207"
+}
