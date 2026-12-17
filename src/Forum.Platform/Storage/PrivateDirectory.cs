@@ -83,7 +83,23 @@ internal static class PrivateDirectory
             throw new ChatStoreException("DATA_DIRECTORY_OWNER_UNEXPECTED");
         }
 
-        // Re-applying the protected DACL by name propagates it to existing children (database, WAL, backups).
+        // Re-apply the protected DACL, then make every existing child (database, WAL, lock, backups) inherit only it:
+        // explicit ACEs or a protected DACL placed on a child are removed. Reparse points are never followed.
         directory.SetAccessControl(Security());
+        foreach (var child in directory.EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+        {
+            if (child is DirectoryInfo childDirectory)
+            {
+                var inherited = new DirectorySecurity();
+                inherited.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+                childDirectory.SetAccessControl(inherited);
+            }
+            else if (child is FileInfo file)
+            {
+                var inherited = new FileSecurity();
+                inherited.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+                file.SetAccessControl(inherited);
+            }
+        }
     }
 }

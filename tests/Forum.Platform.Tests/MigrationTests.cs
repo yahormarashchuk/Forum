@@ -87,8 +87,25 @@ public sealed class MigrationTests
             Assert.Equal("STORE_READ_ONLY", (await Assert.ThrowsAsync<ChatStoreException>(() => store.CreateChatAsync("x", Token))).Code);
         }
 
-        // Rollback: the backup replaces the half-upgraded database, byte for byte.
+        // The failure is remembered: a later open, even one whose upgrade would now succeed, stays read-only on the
+        // backup instead of writing to the database that failed its checks.
+        Assert.True(File.Exists(Path.Join(directory.Path, ChatDatabase.RecoveryMarkerFileName)));
+        await using (var again = ChatDatabase.Open(WithV2(directory.Options())))
+        {
+            Assert.Equal(StoreMode.ReadOnlyRecovery, again.Mode);
+            Assert.Equal("UPGRADE_FAILED:InvalidOperationException", again.RecoveryReason);
+            Assert.Equal(backup, again.DatabasePath);
+            await AssertFixtureHistory(again);
+        }
+
+        // Recovery reads never modify the backup (read-only open: no checkpoint, no WAL).
+        Assert.False(File.Exists(backup + "-wal"));
+
+        // Rollback: the backup replaces the half-upgraded database, byte for byte, and clears the marker.
         ChatDatabase.RestoreBackup(directory.Options(), backup);
+        Assert.False(File.Exists(Path.Join(directory.Path, ChatDatabase.RecoveryMarkerFileName)));
+        Assert.False(File.Exists(directory.Database + ".restore"));
+        Assert.False(File.Exists(directory.Database + "-wal"));
         Assert.Equal(ChatDatabase.FileDigest(backup), ChatDatabase.FileDigest(directory.Database));
         Assert.Equal("0", Sql.Scalar(directory.Database, "SELECT count(*) FROM pragma_table_info('Messages') WHERE name = 'Tags'"));
         Assert.Equal(InitialMigration, Sql.Scalar(directory.Database, "SELECT group_concat(MigrationId) FROM __EFMigrationsHistory"));
@@ -140,6 +157,23 @@ public sealed class MigrationTests
 
         Assert.Equal("1", Sql.Scalar(directory.Database, "SELECT count(*) FROM \"__EFMigrationsLock\""));
         Assert.Equal("0", Sql.Scalar(directory.Database, "SELECT count(*) FROM pragma_table_info('Messages') WHERE name = 'Tags'"));
+    }
+
+    [Fact]
+    public async Task AFirstMigrationInterruptedWhileHoldingTheLockIsNotWaitedOn()
+    {
+        // EF creates its lock table outside the migration transaction: a kill during the very first migration
+        // leaves a lock row and no applied migration. Opening must neither hang nor delete it.
+        using var directory = new TestDirectory();
+        PrivateDirectory.Ensure(directory.Path);
+        Sql.Execute(directory.Database, "CREATE TABLE \"__EFMigrationsLock\" (\"Id\" INTEGER NOT NULL CONSTRAINT \"PK___EFMigrationsLock\" PRIMARY KEY, \"Timestamp\" TEXT NOT NULL); INSERT INTO \"__EFMigrationsLock\" VALUES (1, '2026-12-17 10:00:00');", create: true);
+        var open = Task.Run(() => ChatDatabase.Open(directory.Options()), Token);
+        Assert.True(await Task.WhenAny(open, Task.Delay(TimeSpan.FromSeconds(30), Token)) == open, "open waited on the stale lock");
+        await using var store = await open;
+        Assert.Equal(StoreMode.ReadOnlyRecovery, store.Mode);
+        Assert.Equal("MIGRATION_LOCK_HELD", store.RecoveryReason);
+        Assert.Empty(store.AppliedMigrations);
+        Assert.Equal("1", Sql.Scalar(directory.Database, "SELECT count(*) FROM \"__EFMigrationsLock\""));
     }
 
     [Fact]

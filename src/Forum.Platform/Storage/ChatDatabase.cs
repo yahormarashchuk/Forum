@@ -54,6 +54,12 @@ public static class ChatDatabase
 
     public const string BackupFormat = "forum-backup-v1";
 
+    /// <summary>
+    /// Written when an upgrade fails after changing the database. While present, every open is read-only recovery
+    /// on the recorded backup until <see cref="RestoreBackup"/> succeeds.
+    /// </summary>
+    public const string RecoveryMarkerFileName = "recovery.json";
+
     public static Task<SqliteChatStore> OpenAsync(ChatStoreOptions options, CancellationToken cancellationToken = default) =>
         Task.Run(() => Open(options), cancellationToken);
 
@@ -83,18 +89,34 @@ public static class ChatDatabase
         var directory = PrivateDirectory.Ensure(options.DataDirectory);
         using var instanceLock = AcquireLock(directory);
         var manifest = JsonNode.Parse(File.ReadAllText(backupPath + ".manifest.json"))!;
-        if ((string?)manifest["format"] != BackupFormat || (string?)manifest["sha256"] != FileDigest(backupPath))
+        var expected = (string?)manifest["sha256"];
+        if ((string?)manifest["format"] != BackupFormat || expected != FileDigest(backupPath))
         {
             throw new ChatStoreException("BACKUP_DIGEST_MISMATCH");
         }
 
+        // Stage a verified, flushed copy beside the database first; the live files are touched only once it exists.
         var database = Path.Join(directory, DatabaseFileName);
-        foreach (var file in new[] { database + "-wal", database + "-shm", database })
+        var staged = database + ".restore";
+        using (var source = File.OpenRead(backupPath))
+        using (var target = new FileStream(staged, FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            File.Delete(file);
+            source.CopyTo(target);
+            target.Flush(flushToDisk: true);
         }
 
-        File.Copy(backupPath, database);
+        if (FileDigest(staged) != expected)
+        {
+            File.Delete(staged);
+            throw new ChatStoreException("RESTORE_COPY_MISMATCH");
+        }
+
+        // The old WAL belongs to the old file and must never be replayed onto the restored one: remove it before
+        // the swap. A crash in between leaves the marker, so the next open is still recovery and restore can rerun.
+        File.Delete(database + "-wal");
+        File.Delete(database + "-shm");
+        File.Move(staged, database, overwrite: true);
+        File.Delete(Path.Join(directory, RecoveryMarkerFileName));
     }
 
     internal static string FileDigest(string path)
@@ -120,6 +142,15 @@ public static class ChatDatabase
             }
         }
 
+        var marker = Path.Join(directory, RecoveryMarkerFileName);
+        if (File.Exists(marker))
+        {
+            // An earlier upgrade failed after changing this database. Stay read-only on its backup until restored.
+            var recorded = JsonNode.Parse(File.ReadAllText(marker))!;
+            var markedBackup = (string?)recorded["backup"];
+            return Recovery(options, directory, markedBackup ?? database, instanceLock, native, (string?)recorded["reason"] ?? "UPGRADE_FAILED", markedBackup, []);
+        }
+
         var efOptions = SqliteSetup.Options(connectionString, options.JournalSizeLimitBytes, queryOnly: false, options.ConfigureEf);
         ImmutableArray<string> known;
         ImmutableArray<string> applied;
@@ -139,17 +170,18 @@ public static class ChatDatabase
         string? backup = null;
         if (pending.Length > 0)
         {
+            if (existed && MigrationLockHeld(connectionString, options.JournalSizeLimitBytes))
+            {
+                // An earlier migration run (even the first) was interrupted while holding EF's migration lock, which
+                // EF creates outside the migration transaction. Never delete the lock blindly and never wait on it;
+                // the owner decides after inspecting the backup and the database.
+                return Recovery(options, directory, database, instanceLock, native, "MIGRATION_LOCK_HELD", null, applied);
+            }
+
             if (applied.Length > 0)
             {
-                if (MigrationLockHeld(connectionString))
-                {
-                    // An earlier upgrade was interrupted while holding EF's migration lock. Never delete the lock
-                    // blindly; the owner decides after inspecting the backup and the database.
-                    return Recovery(options, directory, database, instanceLock, native, "MIGRATION_LOCK_HELD", null, applied);
-                }
-
                 EnsureFreeSpace(directory, database, options.MinimumFreeBytes);
-                backup = Backup(connectionString, directory, applied[^1], native, options.Time);
+                backup = Backup(connectionString, directory, applied[^1], native, options.Time, options.JournalSizeLimitBytes);
             }
 
             try
@@ -160,19 +192,32 @@ public static class ChatDatabase
                 }
 
                 options.AfterMigrate?.Invoke();
-                VerifyAfterUpgrade(efOptions, connectionString);
+                VerifyAfterUpgrade(efOptions, connectionString, options.JournalSizeLimitBytes);
             }
             catch (Exception e) when (backup is not null && e is not OutOfMemoryException)
             {
                 Release(connectionString);
-                return Recovery(options, directory, backup, instanceLock, native, "UPGRADE_FAILED:" + e.GetType().Name, backup, applied);
+                var reason = "UPGRADE_FAILED:" + e.GetType().Name;
+                var record = new JsonObject { ["reason"] = reason, ["backup"] = backup, ["at"] = options.Time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) };
+                File.WriteAllText(marker, record.ToJsonString());
+                return Recovery(options, directory, backup, instanceLock, native, reason, backup, applied);
             }
 
             applied = known;
         }
 
         var store = new SqliteChatStore(options, directory, database, instanceLock, native, StoreMode.ReadWrite, null, backup, applied);
-        store.RecoverInterruptedTurns();
+        try
+        {
+            store.RecoverInterruptedTurns();
+        }
+        catch
+        {
+            // Stops the writer thread and clears the pool; the caller's catch releases the lock.
+            store.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            throw;
+        }
+
         return store;
     }
 
@@ -200,10 +245,11 @@ public static class ChatDatabase
         }
     }
 
-    private static bool MigrationLockHeld(string connectionString)
+    private static bool MigrationLockHeld(string connectionString, long journalSizeLimit)
     {
         using var connection = new SqliteConnection(connectionString);
         connection.Open();
+        SqliteSetup.Pragmas(connection, journalSizeLimit, queryOnly: true);
         return SqliteSetup.Scalar(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsLock'") == "1"
             && SqliteSetup.Scalar(connection, "SELECT count(*) FROM \"__EFMigrationsLock\"") != "0";
     }
@@ -224,17 +270,18 @@ public static class ChatDatabase
     /// SQLite online backup of the running database (a plain copy can lose WAL content), converted to a single
     /// self-contained file, integrity-checked and described by a manifest with its digest.
     /// </summary>
-    private static string Backup(string connectionString, string directory, string schema, NativeSqliteFacts native, TimeProvider time)
+    private static string Backup(string connectionString, string directory, string schema, NativeSqliteFacts native, TimeProvider time, long journalSizeLimit)
     {
         var backups = Path.Join(directory, BackupDirectoryName);
         Directory.CreateDirectory(backups);
         var now = time.GetUtcNow();
-        var path = Path.Join(backups, "forum-" + now.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture) + "-" + schema + ".db");
+        var path = Path.Join(backups, "forum-" + now.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8] + "-" + schema + ".db");
         var targetString = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false }.ToString();
         using (var source = new SqliteConnection(connectionString))
         using (var target = new SqliteConnection(targetString))
         {
             source.Open();
+            SqliteSetup.Pragmas(source, journalSizeLimit, queryOnly: true);
             target.Open();
             source.BackupDatabase(target);
             SqliteSetup.Scalar(target, "PRAGMA journal_mode=DELETE");
@@ -262,11 +309,12 @@ public static class ChatDatabase
     }
 
     /// <summary>Integrity and foreign-key checks, then a read of prior history through the new model.</summary>
-    private static void VerifyAfterUpgrade(Microsoft.EntityFrameworkCore.DbContextOptions<ForumDbContext> efOptions, string connectionString)
+    private static void VerifyAfterUpgrade(Microsoft.EntityFrameworkCore.DbContextOptions<ForumDbContext> efOptions, string connectionString, long journalSizeLimit)
     {
         using (var connection = new SqliteConnection(connectionString))
         {
             connection.Open();
+            SqliteSetup.Pragmas(connection, journalSizeLimit, queryOnly: true);
             if (SqliteSetup.Scalar(connection, "PRAGMA integrity_check") != "ok")
             {
                 throw new ChatStoreException("UPGRADE_INTEGRITY_FAILED");

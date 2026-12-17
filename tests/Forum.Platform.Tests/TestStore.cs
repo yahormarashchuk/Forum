@@ -52,15 +52,22 @@ internal static class Sql
         return connection;
     }
 
+    private static SqliteConnection Create(string path)
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false }.ToString());
+        connection.Open();
+        return connection;
+    }
+
     public static string Scalar(string path, string sql)
     {
         using var connection = Open(path);
         return SqliteSetup.Scalar(connection, sql);
     }
 
-    public static void Execute(string path, string sql)
+    public static void Execute(string path, string sql, bool create = false)
     {
-        using var connection = Open(path);
+        using var connection = create ? Create(path) : Open(path);
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         command.ExecuteNonQuery();

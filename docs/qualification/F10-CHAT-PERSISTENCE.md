@@ -33,17 +33,17 @@ All results below come from `tests/Forum.Platform.Tests` against real SQLite fil
 - **History.** Nothing is overwritten. Every earlier branch remains readable by its leaf, and `GetSiblings` lists the revisions at a position.
 - **Streaming and final states.** A streaming message accepts `Checkpoint` (coalesced text). `Complete` commits the final text and status atomically: completed, cancelled or failed. After that, any change is refused with `MESSAGE_FINAL`.
 - **Idempotency.** A repeated send ID with the same request returns the recorded turn (`Duplicate = true`) and writes nothing. The same ID with a different request is `SEND_ID_CONFLICT`, never a silent reuse.
-- **Paging.** `GetBranchPage` walks parents from the leaf, or from a cursor's parent, with a recursive CTE capped at the page size. Each step is a primary-key lookup, so the cost does not grow with branch length. `SelectBranch` moves to the most recent leaf below a chosen revision, using a compare-and-swap on `Version`.
+- **Paging.** `GetBranchPage` walks parents from the leaf, or from a cursor's parent, with a recursive CTE capped at the page size. Each step is a primary-key lookup. A `BranchCursor` carries its chat and leaf, and the store checks that the cursor message is an ancestor of that leaf (a primary-key walk of the depth difference). A cursor can therefore never splice another branch's ancestors into a page, and an explicit leaf that contradicts the cursor is `CURSOR_INVALID`. `SelectBranch` moves to the most recent leaf below a chosen revision, using a compare-and-swap on `Version`.
 
 ## Storage safety
 
 | Requirement | Implementation | Verified by |
 |---|---|---|
-| Private ACL | The data directory must be on a local fixed NTFS/ReFS volume and must not be a reparse point; its owner is checked. It gets a protected DACL granting only the owner and SYSTEM, re-applied on every open so it propagates to existing children. A pre-loosened directory (Everyone:Read) is tightened | `TheDatabaseWalShmAndBackupsCarryOnlyTheOwnerAndSystem`: db, WAL, SHM, lock, `backups/`, the backup and its manifest list only OWNER and `S-1-5-18` (`f10-private-acl.json`). UNC, relative and junction directories are refused |
+| Private ACL | The data directory must be on a local fixed NTFS/ReFS volume and must not be a reparse point; its owner is checked. It gets a protected DACL granting only the owner and SYSTEM, re-applied on every open. Every existing child (not following reparse points) is then reset to inherit only that DACL, which removes explicit ACEs and protected DACLs placed on children | `TheDatabaseWalShmAndBackupsCarryOnlyTheOwnerAndSystem`: db, WAL, SHM, lock, `backups/`, the backup and its manifest list only OWNER and `S-1-5-18` (`f10-private-acl.json`), after the directory was loosened (Everyone:Read, inheritable) and `forum.db` was given its own protected DACL with Everyone:Read. UNC, relative and junction directories are refused |
 | Single writer | An `instance.lock` file opened `FileShare.None` for the store's lifetime, plus one writer thread | `OneWriterInstancePerDataDirectory` (`STORE_IN_USE`); `WritesRunOnTheDedicatedWriter…` |
 | Verified native SQLite | At open, the store requires a version that includes the WAL-reset fix (3.51.3+, or the 3.50.7 / 3.44.6 backports), a working FTS5 table and `THREADSAFE=1`; otherwise `SQLITE_NATIVE_UNSUPPORTED:<reason>` | `TheLoadedNativeSqlite…`; version rule theory |
-| Per-connection pragmas | `foreign_keys=ON`, `synchronous=FULL`, `journal_size_limit`, `busy_timeout=5000`, `trusted_schema=OFF`, and `query_only` set on every open (pooled connections are shared between the writer and readers). WAL mode is set and checked at open | All tests run through these connections |
-| Bounded WAL | A 16 MiB `journal_size_limit` by default; a passive checkpoint on the writer every 256 commits; TRUNCATE at close | `TheWalStaysBoundedWhileReadersAreActive`: 800 commits of 4 KiB with a reader paging throughout, 1 MiB limit, checkpoint every 32 commits. Peak WAL **4.2 MB**; **0 bytes** after a TRUNCATE checkpoint (`f10-wal-bound.json`) |
+| Per-connection pragmas | `foreign_keys=ON`, `synchronous=FULL`, `journal_size_limit`, `busy_timeout=5000`, `trusted_schema=OFF`, and `query_only` set on every open of a store connection (pooled connections are shared between the writer and readers) and on the open-time lock, backup and verification connections. WAL mode is set and checked at open | All tests run through these connections |
+| Bounded WAL | A 16 MiB `journal_size_limit` by default; a passive checkpoint on the writer every 256 commits; TRUNCATE at close | `TheWalStaysBoundedWhileReadersAreActive`: 800 commits of 4 KiB with a reader paging throughout, 1 MiB limit, checkpoint every 32 commits. Peak WAL **4.1 MB**; **0 bytes** after a TRUNCATE checkpoint (`f10-wal-bound.json`) |
 
 ## Migration, backup and recovery
 
@@ -52,13 +52,14 @@ All results below come from `tests/Forum.Platform.Tests` against real SQLite fil
 1. Ensure the private directory and take the instance lock.
 2. Verify native SQLite and WAL.
 3. Compare EF migrations with the applied history:
-   - **Unknown applied migration:** a newer Forum wrote this database. The store opens read-only with `SCHEMA_NEWER`.
+   - **Unknown applied migration:** a newer Forum wrote this database. The store opens read-only with `SCHEMA_NEWER`. Read-only stores open the file with `SQLITE_OPEN_READONLY`, so they never checkpoint, remove a newer build's WAL or create a missing file.
    - **Pending migrations on a database that holds data:**
-     - Refuse if EF's `__EFMigrationsLock` still holds a row (`MIGRATION_LOCK_HELD`, read-only). The lock is never deleted automatically.
+     - Refuse if EF's `__EFMigrationsLock` still holds a row (`MIGRATION_LOCK_HELD`, read-only), including a run killed during the very first migration (EF creates the lock outside the migration transaction). The open never waits on the lock and never deletes it.
      - Check free space: at least 2× (db + WAL) + 256 MiB.
      - Take an **online backup** with the SQLite backup API (a plain copy can lose WAL content). Convert it to a single DELETE-journal file, run `integrity_check`, and write `<backup>.manifest.json` with the schema, size, SHA-256 and SQLite version.
    - **Apply EF migrations, then verify:** `integrity_check`, `foreign_key_check`, and a read of prior chats and messages through the new model.
-   - **On any failure:** read-only recovery (`UPGRADE_FAILED:<type>`). Reads are served from the retained backup and writes are refused. `ChatDatabase.RestoreBackup` checks the manifest digest and puts the backup back byte for byte, which is the rollback. A later open retries the upgrade.
+   - **On any failure:** read-only recovery (`UPGRADE_FAILED:<type>`). Reads are served from the retained backup and writes are refused. A `recovery.json` marker records the reason and backup, so **every later open stays in recovery** rather than writing to a database that failed its checks.
+   - **Rollback:** `ChatDatabase.RestoreBackup` checks the manifest digest, stages a flushed copy beside the database, verifies the copy's digest, removes the old WAL/SHM, moves the copy into place and clears the marker. The live database is untouched until a verified copy exists; a crash part-way leaves the marker, and restore can rerun. The next open retries the upgrade.
 4. Mark every message still streaming as `Partial`, keeping its last checkpoint. These are turns cut off by a crash.
 
 | Test (real SQLite files) | Result |
@@ -66,9 +67,9 @@ All results below come from `tests/Forum.Platform.Tests` against real SQLite fil
 | Fresh database | `InitialChatHistory` applied, WAL mode, `integrity_check` ok, no backup |
 | Shipped v1 fixture | Opens with its history: two chats, an edit branch, a cancelled reply |
 | Upgrade v1 → v2 (a synthetic test migration adding `Messages.Tags`, injected through a test `IMigrationsAssembly`) | Backup taken and digest verified; v2 applied; history readable; new writes work |
-| Upgrade fails after migrating (fault injected) | `ReadOnlyRecovery`, reads served from the backup, `STORE_READ_ONLY` on write. `RestoreBackup` puts back a byte-identical v1 database; a tampered backup is refused (`BACKUP_DIGEST_MISMATCH`); the retried upgrade succeeds |
+| Upgrade fails after migrating (fault injected) | `ReadOnlyRecovery`, reads served from the backup, `STORE_READ_ONLY` on write. A second open, whose upgrade would now succeed, still stays in recovery; the backup gains no WAL. `RestoreBackup` puts back a byte-identical v1 database and clears the marker and staging file; a tampered backup is refused (`BACKUP_DIGEST_MISMATCH`); the retried upgrade succeeds |
 | EF `Down` | Migrating v2 → v1 on real SQLite drops the column (table rebuild); integrity ok; history intact |
-| Interrupted run holding `__EFMigrationsLock` | `MIGRATION_LOCK_HELD`, read-only; the lock row and the v1 schema are untouched |
+| Interrupted run holding `__EFMigrationsLock` | `MIGRATION_LOCK_HELD`, read-only; the lock row and the v1 schema are untouched. The same for a lock left by a killed first-ever migration (no applied migrations): the open returns at once instead of waiting |
 | Database from a newer Forum | `SCHEMA_NEWER`, read-only, history readable |
 
 ### Restart and interrupted write
@@ -80,7 +81,7 @@ All results below come from `tests/Forum.Platform.Tests` against real SQLite fil
   2. sends a second turn and checkpoints part of the reply;
   3. on a second connection, opens an uncommitted `BEGIN IMMEDIATE` write of 3,000 4 KiB rows, which spills **12.8 MB** of uncommitted frames into the WAL;
   4. kills itself with `TerminateProcess`.
-- **After the reopen**, which took 29 ms:
+- **After the reopen**, which took 37 ms:
   - exactly one message was recovered as `Partial`, holding the checkpointed text;
   - the active leaf is that reply, and the branch reads `Assistant:Partial, User, Assistant, User`;
   - none of the uncommitted rows exist, and `integrity_check` is ok;
@@ -94,9 +95,11 @@ The results are in `f10-restart-recovery.json`.
 
 | Measure | Result |
 |---|---|
-| Full walk, 100 pages of 100 | 378 ms total; depths exactly 9999 … 0, no gaps or duplicates |
-| 4 concurrent readers × 250 pages of 50 from random depths, while the writer records 100 turns in another chat | p50 **5.0 ms**, p95 **7.8 ms**, p99 8.9 ms, max 28.5 ms per page |
-| Writer commits during that load (`synchronous=FULL`) | p50 **2.6 ms**, p95 3.5 ms per commit |
+| Full walk, 100 pages of 100 | 722 ms total; depths exactly 9999 … 0, no gaps or duplicates |
+| 4 concurrent readers × 250 pages of 50 from random depths, while the writer records 100 turns in another chat | p50 **8.3 ms**, p95 **16.4 ms**, p99 19.1 ms, max 35.9 ms per page |
+| Writer commits during that load (`synchronous=FULL`) | p50 **2.8 ms**, p95 3.6 ms per commit |
+
+The page time includes the cursor-ancestry check, which grows with the distance from the leaf (up to 10k primary-key steps here). Before that check was added, the same run measured p95 7.8 ms; the check is kept because it is what stops a cursor from mixing branches.
 
 The test asserts p95 under 250 ms, a loose gate for shared CI runners. The measured numbers are the evidence. F27 sets the product budget.
 
@@ -106,10 +109,10 @@ The test asserts p95 under 250 ms, a loose gate for shared CI runners. The measu
 |---|---|
 | Real SQLite upgrade / rollback | The migration table above (upgrade, failed upgrade → restore, EF `Down`) |
 | Interrupted write | The kill test (uncommitted 12.8 MB in the WAL) and the interrupted-upgrade lock fixture |
-| Duplicate send | `ADuplicateSendIdIsIdempotent…`, plus the retry after restart |
+| Duplicate send | `ADuplicateSendIdIsIdempotent…` (send, edit and regenerate), plus the retry after restart |
 | 10k-message paging | `KeysetPagingWalksA10kMessageBranch…` |
 | Restart recovers active branch and partial turn | Kill test |
-| Older branch remains readable | `EditAndRegenerateCreateSiblingBranches…` |
+| Older branch remains readable | `EditAndRegenerateCreateSiblingBranches…`, `ACursorNeverSplicesAnotherBranchIntoThePage` |
 
 ## Notes, limits and pending
 
@@ -124,7 +127,10 @@ The test asserts p95 under 250 ms, a loose gate for shared CI runners. The measu
 - **The Desktop composition root and UI** are not wired yet; F08 and F12 consume `IChatStore`. The store's thread model already keeps IO off any caller thread.
 - **The search database and FTS indexing** (F14), blobs and their sweep, retention, deletion and summaries are out of scope. Backup manifests carry an empty `blobs` list until blobs exist.
 - **The private ACL** is verified on Windows. On other OSes the directory is created with mode 0700, which is untested here.
-- **`synchronous=FULL`** is kept, as the data-model spec requires initially; the measured cost is 2.6 ms per commit on this NVMe host.
+- **`synchronous=FULL`** is kept, as the data-model spec requires initially; the measured cost is 2.8 ms per commit on this NVMe host.
+- **Volume checks** apply to the data directory itself: an ancestor that is a mount point or directory symlink to other media is not detected, and free space is measured at the drive root. A directory created by an elevated run is owned by Administrators and is refused (`DATA_DIRECTORY_OWNER_UNEXPECTED`) rather than silently re-owned.
+- **The kill test** places its uncommitted write on a second raw connection, so it proves that SQLite discards uncommitted WAL frames and that the store recovers its own streaming turn; it does not kill the process inside the store's own `SaveChanges`.
+- **Independent review** (Claude reviewer; Codex unavailable) found no blocker. Its should-fix items are fixed with regression tests: remembered recovery after a failed upgrade check, staged and verified restore, the migration-lock guard on a first run, branch-bound cursors, and read-only recovery connections. Its nits are fixed too: a periodic checkpoint failure no longer fails a committed write, open-time connections get the pragmas, backup names are unique, a failure in partial-turn recovery stops the writer, and dispose waits for reads in flight.
 
 ## Reproduce
 

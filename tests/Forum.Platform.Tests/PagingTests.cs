@@ -23,7 +23,7 @@ public sealed class PagingTests
         // Whole branch, newest first, 100 per page.
         var walk = Stopwatch.StartNew();
         var depths = new List<int>();
-        Guid? cursor = null;
+        BranchCursor? cursor = null;
         var pages = 0;
         do
         {
@@ -64,7 +64,7 @@ public sealed class PagingTests
                 {
                     var depth = random.Next(50, BranchLength);
                     var clock = Stopwatch.StartNew();
-                    var page = await store.GetBranchPageAsync(chat.Id, null, ids[depth], 50, Token);
+                    var page = await store.GetBranchPageAsync(chat.Id, null, new BranchCursor(chat.Id, ids[^1], ids[depth]), 50, Token);
                     readLatencies.Add(clock.Elapsed.TotalMilliseconds);
                     Assert.Equal(50, page.Messages.Length);
                     Assert.Equal(depth - 1, page.Messages[0].Depth);

@@ -23,6 +23,7 @@ public sealed class SqliteChatStore : IChatStore
     private readonly FileStream _instanceLock;
     private long _commits;
     private int _disposed;
+    private int _activeReads;
 
     internal SqliteChatStore(
         ChatStoreOptions options,
@@ -44,7 +45,8 @@ public sealed class SqliteChatStore : IChatStore
         RecoveryReason = recoveryReason;
         BackupPath = backupPath;
         AppliedMigrations = appliedMigrations;
-        _connectionString = SqliteSetup.ConnectionString(databasePath, readOnly: false);
+        // Recovery reads open the file with SQLITE_OPEN_READONLY: no checkpoint, no WAL cleanup, never a new file.
+        _connectionString = SqliteSetup.ConnectionString(databasePath, readOnly: mode == StoreMode.ReadOnlyRecovery);
         _read = SqliteSetup.Options(_connectionString, options.JournalSizeLimitBytes, queryOnly: true, options.ConfigureEf);
         if (mode == StoreMode.ReadWrite)
         {
@@ -254,14 +256,19 @@ public sealed class SqliteChatStore : IChatStore
             },
             cancellationToken);
 
-    public Task<BranchPage> GetBranchPageAsync(Guid chatId, Guid? leafId, Guid? before, int limit, CancellationToken cancellationToken = default)
+    public Task<BranchPage> GetBranchPageAsync(Guid chatId, Guid? leafId, BranchCursor? before, int limit, CancellationToken cancellationToken = default)
     {
         var size = ChatRules.PageSize(limit);
         return Read(
             context =>
             {
                 var chat = context.Chats.AsNoTracking().SingleOrDefault(c => c.Id == chatId) ?? throw new ChatStoreException("CHAT_NOT_FOUND");
-                if ((leafId ?? chat.ActiveLeafId) is not { } leaf)
+                if (before is { } continuation && (continuation.ChatId != chatId || (leafId is { } explicitLeaf && explicitLeaf != continuation.LeafId)))
+                {
+                    throw new ChatStoreException("CURSOR_INVALID");
+                }
+
+                if ((before?.LeafId ?? leafId ?? chat.ActiveLeafId) is not { } leaf)
                 {
                     return new BranchPage(Guid.Empty, [], null);
                 }
@@ -274,8 +281,8 @@ public sealed class SqliteChatStore : IChatStore
                 Guid? start = leaf;
                 if (before is { } cursor)
                 {
-                    var above = context.Messages.AsNoTracking().SingleOrDefault(m => m.Id == cursor);
-                    if (above is null || above.ChatId != chatId)
+                    var above = context.Messages.AsNoTracking().SingleOrDefault(m => m.Id == cursor.MessageId);
+                    if (above is null || above.ChatId != chatId || above.Depth > leafRow.Depth || AncestorAt(context, leaf, leafRow.Depth - above.Depth) != above.Id)
                     {
                         throw new ChatStoreException("CURSOR_INVALID");
                     }
@@ -289,7 +296,7 @@ public sealed class SqliteChatStore : IChatStore
                 }
 
                 var rows = Path(context, chatId, start.Value, size);
-                Guid? next = rows.Count == size && rows[^1].ParentId is not null ? rows[^1].Id : null;
+                BranchCursor? next = rows.Count == size && rows[^1].ParentId is not null ? new BranchCursor(chatId, leaf, rows[^1].Id) : null;
                 return new BranchPage(leaf, [.. rows.Select(ToMessage)], next);
             },
             cancellationToken);
@@ -342,6 +349,8 @@ public sealed class SqliteChatStore : IChatStore
             _worker.Dispose();
         }
 
+        // Reads already started finish on their own connections before the pool and the lock are released.
+        SpinWait.SpinUntil(() => Volatile.Read(ref _activeReads) == 0, TimeSpan.FromSeconds(30));
         ChatDatabase.Release(_connectionString);
         _instanceLock.Dispose();
         return ValueTask.CompletedTask;
@@ -485,6 +494,21 @@ public sealed class SqliteChatStore : IChatStore
         return Guid.Parse(leaf);
     }
 
+    /// <summary>The ancestor <paramref name="steps"/> levels above <paramref name="start"/> (a primary-key walk).</summary>
+    private static Guid? AncestorAt(ForumDbContext context, Guid start, int steps)
+    {
+        var id = context.Database.SqlQuery<string>($"""
+            WITH RECURSIVE up("Id", "Step") AS (
+                SELECT {Key(start)}, 0
+                UNION ALL
+                SELECT m."ParentId", up."Step" + 1 FROM up JOIN "Messages" AS m ON m."Id" = up."Id"
+                WHERE m."ParentId" IS NOT NULL AND up."Step" < {steps}
+            )
+            SELECT "Id" AS "Value" FROM up WHERE "Step" = {steps}
+            """).AsEnumerable().SingleOrDefault();
+        return id is null ? null : Guid.Parse(id);
+    }
+
     /// <summary>EF Core stores a Guid as upper-case TEXT; raw SQL must compare in the same form.</summary>
     private static string Key(Guid id) => id.ToString("D").ToUpperInvariant();
 
@@ -520,7 +544,14 @@ public sealed class SqliteChatStore : IChatStore
 
                 if (++_commits % _options.CheckpointEveryCommits == 0)
                 {
-                    Checkpoint(truncate: false);
+                    try
+                    {
+                        Checkpoint(truncate: false);
+                    }
+                    catch (SqliteException)
+                    {
+                        // The write is committed; a busy or failed passive checkpoint is retried at the next interval.
+                    }
                 }
 
                 return result;
@@ -531,13 +562,21 @@ public sealed class SqliteChatStore : IChatStore
     private Task<T> Read<T>(Func<ForumDbContext, T> unit, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        Interlocked.Increment(ref _activeReads);
         return Task.Run(
             () =>
             {
-                using var context = new ForumDbContext(_read);
-                return unit(context);
+                try
+                {
+                    using var context = new ForumDbContext(_read);
+                    return unit(context);
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref _activeReads);
+                }
             },
-            cancellationToken);
+            CancellationToken.None).WaitAsync(cancellationToken);
     }
 
     private static Chat ToChat(ChatRow row) =>

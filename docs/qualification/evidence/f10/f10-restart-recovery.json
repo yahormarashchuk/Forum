@@ -1,7 +1,7 @@
 {
   "case": "writer process killed (TerminateProcess) after a checkpointed streaming reply and during an uncommitted 3000-row write",
-  "walBytesAtKill": 12800872,
-  "reopenMs": 29.1,
+  "walBytesAtKill": 12796752,
+  "reopenMs": 37.3,
   "recoveredPartialMessages": 1,
   "activeBranch": [
     "Assistant:Partial",

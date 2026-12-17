@@ -40,10 +40,10 @@ public interface IChatStore : IAsyncDisposable
     Task<Chat> SelectBranchAsync(Guid chatId, Guid messageId, long expectedVersion, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// One page of the branch ending at <paramref name="leafId"/> (the active leaf when null), newest first,
-    /// continuing above <paramref name="before"/> when given.
+    /// One page of a branch, newest first: the branch ending at <paramref name="leafId"/> (the active leaf when
+    /// null), or the continuation <paramref name="before"/> from an earlier page of the same branch.
     /// </summary>
-    Task<BranchPage> GetBranchPageAsync(Guid chatId, Guid? leafId, Guid? before, int limit, CancellationToken cancellationToken = default);
+    Task<BranchPage> GetBranchPageAsync(Guid chatId, Guid? leafId, BranchCursor? before, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>The message and its revisions at the same position (same parent and role), oldest first.</summary>
     Task<ImmutableArray<ChatMessage>> GetSiblingsAsync(Guid messageId, CancellationToken cancellationToken = default);

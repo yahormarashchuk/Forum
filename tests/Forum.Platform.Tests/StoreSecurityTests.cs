@@ -58,11 +58,20 @@ public sealed class StoreSecurityTests
         new DirectoryInfo(directory.Path).SetAccessControl(loose);
         Assert.Contains(Identities(directory.Database), s => s == new SecurityIdentifier(WellKnownSidType.WorldSid, null));
 
+        // A child with its own explicit, protected DACL (Everyone:Read) is reset to inherit only the private DACL.
+        var explicitAcl = new FileSecurity();
+        explicitAcl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        explicitAcl.AddAccessRule(new FileSystemAccessRule(PrivateDirectory.CurrentUser(), FileSystemRights.FullControl, AccessControlType.Allow));
+        explicitAcl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null), FileSystemRights.Read, AccessControlType.Allow));
+        new FileInfo(directory.Database).SetAccessControl(explicitAcl);
+        Assert.True(new FileInfo(directory.Database).GetAccessControl().AreAccessRulesProtected);
+
         await using var store = ChatDatabase.Open(MigrationTests.WithV2(directory.Options()));
         var chat = await store.CreateChatAsync("ACL", Token);
         await store.SendAsync(chat.Id, "acl-send-001", null, "private text", Token);
 
         var allowed = new[] { PrivateDirectory.CurrentUser(), new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) };
+        Assert.False(new FileInfo(directory.Database).GetAccessControl().AreAccessRulesProtected);
         var rootSecurity = new DirectoryInfo(directory.Path).GetAccessControl();
         Assert.True(rootSecurity.AreAccessRulesProtected);
         string[] paths =

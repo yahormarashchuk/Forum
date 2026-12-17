@@ -77,8 +77,23 @@ public sealed class ChatBranchTests
         Assert.Equal(1, afterRetry.Version);
         Assert.Single(await store.GetSiblingsAsync(sent.User.Id, Token));
 
+
         var conflict = await Assert.ThrowsAsync<ChatStoreException>(() => store.SendAsync(chat.Id, "client-op-0001", null, "Hello, different", Token));
         Assert.Equal("SEND_ID_CONFLICT", conflict.Code);
+
+        // Edit and regenerate retries are idempotent in the same way.
+        await store.CompleteAsync(sent.Assistant.Id, "Hi", MessageStatus.Completed, Token);
+        var edit = await store.EditAsync(chat.Id, "client-op-0002", sent.User.Id, "Hello again", Token);
+        var editRetry = await store.EditAsync(chat.Id, "client-op-0002", sent.User.Id, "Hello again", Token);
+        Assert.True(editRetry.Duplicate);
+        Assert.Equal(edit.User.Id, editRetry.User.Id);
+        Assert.Equal("SEND_ID_CONFLICT", (await Assert.ThrowsAsync<ChatStoreException>(() => store.EditAsync(chat.Id, "client-op-0002", sent.User.Id, "Hello, other", Token))).Code);
+        var regenerate = await store.RegenerateAsync(chat.Id, "client-op-0003", sent.Assistant.Id, Token);
+        var regenerateRetry = await store.RegenerateAsync(chat.Id, "client-op-0003", sent.Assistant.Id, Token);
+        Assert.True(regenerateRetry.Duplicate);
+        Assert.Equal(regenerate.Assistant.Id, regenerateRetry.Assistant.Id);
+        Assert.Equal("SEND_ID_CONFLICT", (await Assert.ThrowsAsync<ChatStoreException>(() => store.RegenerateAsync(chat.Id, "client-op-0003", edit.Assistant.Id, Token))).Code);
+        Assert.Equal(2, (await store.GetSiblingsAsync(sent.User.Id, Token)).Length);
 
         // The same ID in another chat is a different operation.
         var other = await store.CreateChatAsync("Other", Token);
@@ -129,7 +144,41 @@ public sealed class ChatBranchTests
         var foreign = await store.SendAsync(other.Id, "send-val-09", null, "x", Token);
         await store.CompleteAsync(foreign.Assistant.Id, "y", MessageStatus.Completed, Token);
         Assert.Equal("PARENT_INVALID", await Code(() => store.SendAsync(chat.Id, "send-val-10", foreign.Assistant.Id, "x", Token)));
-        Assert.Equal("CURSOR_INVALID", await Code(() => store.GetBranchPageAsync(chat.Id, null, foreign.User.Id, 10, Token)));
+        Assert.Equal("CURSOR_INVALID", await Code(() => store.GetBranchPageAsync(chat.Id, null, new BranchCursor(other.Id, foreign.Assistant.Id, foreign.User.Id), 10, Token)));
+        Assert.Equal("CURSOR_INVALID", await Code(() => store.GetBranchPageAsync(chat.Id, null, new BranchCursor(chat.Id, turn.Assistant.Id, foreign.User.Id), 10, Token)));
+    }
+
+    [Fact]
+    public async Task ACursorNeverSplicesAnotherBranchIntoThePage()
+    {
+        using var directory = new TestDirectory();
+        await using var store = ChatDatabase.Open(directory.Options());
+        var chat = await store.CreateChatAsync("Cursor", Token);
+        Guid? parent = null;
+        var turns = new List<TurnResult>();
+        for (var i = 0; i < 3; i++)
+        {
+            var turn = await store.SendAsync(chat.Id, "cursor-send-" + i, parent, "q" + i, Token);
+            await store.CompleteAsync(turn.Assistant.Id, "a" + i, MessageStatus.Completed, Token);
+            turns.Add(turn);
+            parent = turn.Assistant.Id;
+        }
+
+        // A second branch edits the last question.
+        var edit = await store.EditAsync(chat.Id, "cursor-send-e", turns[2].User.Id, "q2 edited", Token);
+        await store.CompleteAsync(edit.Assistant.Id, "a2 edited", MessageStatus.Completed, Token);
+
+        // A cursor taken on the original branch keeps paging that branch, whatever is active now.
+        var first = await store.GetBranchPageAsync(chat.Id, turns[2].Assistant.Id, null, 2, Token);
+        Assert.Equal(["a2", "q2"], first.Messages.Select(m => m.Content));
+        Assert.Equal(turns[2].Assistant.Id, first.NextCursor!.Value.LeafId);
+        var next = await store.GetBranchPageAsync(chat.Id, null, first.NextCursor, 2, Token);
+        Assert.Equal(turns[2].Assistant.Id, next.LeafId);
+        Assert.Equal(["a1", "q1"], next.Messages.Select(m => m.Content));
+
+        // A cursor naming one leaf but a message of another branch, or a leaf that contradicts it, is refused.
+        Assert.Equal("CURSOR_INVALID", (await Assert.ThrowsAsync<ChatStoreException>(() => store.GetBranchPageAsync(chat.Id, null, new BranchCursor(chat.Id, edit.Assistant.Id, turns[2].User.Id), 2, Token))).Code);
+        Assert.Equal("CURSOR_INVALID", (await Assert.ThrowsAsync<ChatStoreException>(() => store.GetBranchPageAsync(chat.Id, edit.Assistant.Id, first.NextCursor, 2, Token))).Code);
     }
 
     [Fact]

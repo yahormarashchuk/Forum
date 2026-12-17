@@ -66,10 +66,13 @@ public sealed record ChatTurn(Guid Id, Guid ChatId, string SendId, TurnKind Kind
 public sealed record TurnResult(ChatTurn Turn, ChatMessage User, ChatMessage Assistant, bool Duplicate);
 
 /// <summary>
-/// Messages along one branch, newest first. <see cref="NextCursor"/> continues with that message's ancestors, or is
-/// null at the root.
+/// Opaque continuation of one branch: the next page starts above <see cref="MessageId"/> on the branch ending at
+/// <see cref="LeafId"/>. Carrying the leaf keeps a page from splicing in another branch's ancestors.
 /// </summary>
-public sealed record BranchPage(Guid LeafId, ImmutableArray<ChatMessage> Messages, Guid? NextCursor);
+public readonly record struct BranchCursor(Guid ChatId, Guid LeafId, Guid MessageId);
+
+/// <summary>Messages along one branch, newest first. <see cref="NextCursor"/> is null at the root.</summary>
+public sealed record BranchPage(Guid LeafId, ImmutableArray<ChatMessage> Messages, BranchCursor? NextCursor);
 
 public readonly record struct ChatCursor(DateTimeOffset UpdatedAt, Guid Id);
 
