@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Forum.Core.Primary;
@@ -26,6 +27,9 @@ internal sealed class PrimaryConnection : IDisposable
 
     public PrimaryConnection(PrimaryProfile profile, string? secret, IPrimaryTelemetry? telemetry, HttpMessageHandler? handler = null)
     {
+        // Validated again here, whatever the caller holds: no path reaches the network with an unchecked destination,
+        // and a secret never travels over plain HTTP off loopback.
+        profile = PrimaryProfileRules.Validate(profile);
         Profile = profile;
         Telemetry = telemetry;
         if (profile.Auth is { } auth)
@@ -62,7 +66,14 @@ internal sealed class PrimaryConnection : IDisposable
         var timer = new CallTimer();
         var total = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         total.CancelAfter(Profile.Deadlines.Total);
-        using var request = new HttpRequestMessage(method, new Uri(Profile.BaseUri, path));
+        var uri = new Uri(Profile.BaseUri, path);
+        if (uri.Scheme != Profile.BaseUri.Scheme || uri.Authority != Profile.BaseUri.Authority || !uri.AbsolutePath.StartsWith(Profile.BaseUri.AbsolutePath, StringComparison.Ordinal))
+        {
+            total.Dispose();
+            throw new PrimaryEndpointException(PrimaryErrorCodes.EndpointInvalid, requestSent: false);
+        }
+
+        using var request = new HttpRequestMessage(method, uri);
         request.Options.Set(TimerKey, timer);
         request.Headers.Accept.ParseAdd(accept);
         if (_auth is { } auth)
@@ -89,7 +100,7 @@ internal sealed class PrimaryConnection : IDisposable
             {
                 throw total.IsCancellationRequested
                     ? Fail(PrimaryErrorCodes.TotalTimeout, timer.RequestMayBeSent, kind, timer)
-                    : timer.ConnectPending || (!timer.ConnectStarted && !firstByte.IsCancellationRequested)
+                    : timer.EstablishPending || (!timer.ConnectStarted && !firstByte.IsCancellationRequested)
                         ? Fail(PrimaryErrorCodes.ConnectTimeout, false, kind, timer)
                         : Fail(PrimaryErrorCodes.FirstByteTimeout, true, kind, timer);
             }
@@ -97,10 +108,11 @@ internal sealed class PrimaryConnection : IDisposable
             {
                 throw e.HttpRequestError switch
                 {
-                    HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError when !timer.Connected => Fail(PrimaryErrorCodes.ConnectFailed, false, kind, timer, e),
+                    HttpRequestError.NameResolutionError => Fail(PrimaryErrorCodes.ConnectFailed, false, kind, timer, e),
+                    HttpRequestError.ConnectionError when timer.EstablishPending => Fail(PrimaryErrorCodes.ConnectFailed, false, kind, timer, e),
                     HttpRequestError.SecureConnectionError => Fail(PrimaryErrorCodes.TlsRejected, false, kind, timer, e),
                     HttpRequestError.InvalidResponse => Fail(PrimaryErrorCodes.MalformedResponse, true, kind, timer, e),
-                    _ => Fail(PrimaryErrorCodes.ConnectionLost, true, kind, timer, e),
+                    _ => Fail(PrimaryErrorCodes.ConnectionLost, timer.RequestMayBeSent, kind, timer, e),
                 };
             }
 
@@ -129,6 +141,11 @@ internal sealed class PrimaryConnection : IDisposable
             try
             {
                 stream = await response.Content.ReadAsStreamAsync(total.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                response.Dispose();
+                throw Fail(PrimaryErrorCodes.TotalTimeout, true, kind, timer);
             }
             catch
             {
@@ -161,8 +178,15 @@ internal sealed class PrimaryConnection : IDisposable
         return new PrimaryEndpointException(code, sent, status, retryAfter, inner);
     }
 
-    internal void Record(PrimaryCallKind kind, CallTimer timer, string outcome, int? status, int outputChars, int droppedReasoning) =>
-        Telemetry?.Record(new PrimaryCallRecord(
+    /// <summary>Telemetry never changes the outcome of a call: a failing sink is ignored.</summary>
+    internal void Record(PrimaryCallKind kind, CallTimer timer, string outcome, int? status, int outputChars, int droppedReasoning)
+    {
+        if (Telemetry is null)
+        {
+            return;
+        }
+
+        var record = new PrimaryCallRecord(
             Destination,
             Profile.Transport,
             Profile.Model,
@@ -175,7 +199,17 @@ internal sealed class PrimaryConnection : IDisposable
             outcome,
             status,
             outputChars,
-            droppedReasoning));
+            droppedReasoning);
+        try
+        {
+            Telemetry.Record(record);
+        }
+#pragma warning disable CA1031 // A telemetry sink must not mask the coded result or skip disposal.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
 
     internal static string Decode(ReadOnlySpan<byte> bytes)
     {
@@ -218,6 +252,14 @@ internal sealed class PrimaryConnection : IDisposable
                 timer?.ConnectFinished();
                 return new NetworkStream(socket, ownsSocket: true);
             },
+
+            // Runs after TLS (or at once for HTTP): only from here on can a request have been written.
+            PlaintextStreamFilter = (context, _) =>
+            {
+                context.InitialRequestMessage.Options.TryGetValue(TimerKey, out var timer);
+                timer?.Established();
+                return ValueTask.FromResult(context.PlaintextStream);
+            },
         };
 
         if (!profile.TrustRootsPem.IsEmpty)
@@ -253,6 +295,7 @@ internal sealed class PrimaryConnection : IDisposable
 
         // Organization roots are often offline CAs without reachable revocation endpoints.
         custom.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        custom.ChainPolicy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1")); // Server authentication.
         if (chain is not null)
         {
             foreach (var element in chain.ChainElements.Skip(1))
@@ -271,6 +314,7 @@ internal sealed class CallTimer
     private readonly long _start = Stopwatch.GetTimestamp();
     private long _connectStart;
     private long _connectEnd;
+    private int _established;
     private long _headers;
     private long _firstToken;
     private long _end;
@@ -279,10 +323,14 @@ internal sealed class CallTimer
 
     public bool Connected => Volatile.Read(ref _connectEnd) != 0;
 
-    public bool ConnectPending => ConnectStarted && !Connected;
+    /// <summary>The connection is usable for HTTP: TCP connected and, for HTTPS, the TLS handshake finished.</summary>
+    public bool IsEstablished => Volatile.Read(ref _established) != 0;
 
-    /// <summary>False only when the request certainly never left: no connection was opened or reused.</summary>
-    public bool RequestMayBeSent => Connected || !ConnectStarted;
+    /// <summary>This call opened a connection that is not yet usable (TCP connect or TLS handshake in progress).</summary>
+    public bool EstablishPending => ConnectStarted && !IsEstablished;
+
+    /// <summary>False only when the request certainly never left: this call's own connection never became usable.</summary>
+    public bool RequestMayBeSent => IsEstablished || !ConnectStarted;
 
     public double? ConnectMs => Connected ? Stopwatch.GetElapsedTime(_connectStart, _connectEnd).TotalMilliseconds : null;
 
@@ -297,6 +345,8 @@ internal sealed class CallTimer
     public void ConnectStarting() => Volatile.Write(ref _connectStart, Stopwatch.GetTimestamp());
 
     public void ConnectFinished() => Volatile.Write(ref _connectEnd, Stopwatch.GetTimestamp());
+
+    public void Established() => Volatile.Write(ref _established, 1);
 
     public void HeadersReceived() => _headers = Stopwatch.GetTimestamp();
 

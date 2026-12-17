@@ -131,4 +131,16 @@ public sealed class ProberTests
         await new CapabilityProber(TimeProvider.System).ProbeAsync(profile, null, null, Token);
         Assert.All(server.Requests.Where(r => r.Method == "POST"), r => Assert.False((bool)r.Json["think"]!));
     }
+
+    [Fact]
+    public async Task AnAuthenticationFailureStopsTheProbeInsteadOfSpendingQuota()
+    {
+        await using var server = new SyntheticPrimaryServer(r => r.Method == "POST" ? SyntheticResponse.Json("{}", 401) : SyntheticModel.Handler(PrimaryTransport.OpenAiCompatible)(r));
+        var report = await new CapabilityProber(TimeProvider.System).ProbeAsync(FrozenProfile.Freeze(Kit.Profile(PrimaryTransport.OpenAiCompatible, server.BaseUri)), null, null, Token);
+        Assert.Single(server.Requests, r => r.Method == "POST");
+        Assert.Equal(CapabilityState.ObservedFailing, report.State(PrimaryCapability.TextReply));
+        Assert.Equal(CapabilityState.Unknown, report.State(PrimaryCapability.JsonSchema));
+        Assert.Equal("skipped_after_HTTP_STATUS_401", report.Observations.Single(o => o.Capability == PrimaryCapability.Seed).Detail);
+        Assert.Equal(Enum.GetValues<PrimaryCapability>().Length, report.Observations.Length);
+    }
 }

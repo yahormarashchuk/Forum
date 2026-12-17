@@ -135,4 +135,56 @@ public sealed class TurnTests
 
         Assert.Single(server.Requests);
     }
+
+    [Fact]
+    public async Task AnUnexpectedFailureStillLeavesAFinalStatusAndPropagates()
+    {
+        using var directory = new TestDirectory();
+        await using var store = ChatDatabase.Open(directory.Options());
+        var chat = await store.CreateChatAsync("synthetic", Token);
+        var turn = await store.SendAsync(chat.Id, "send-0001", null, "synthetic question", Token);
+        var profile = FrozenProfile.Freeze(Kit.Profile(PrimaryTransport.OllamaNative, new Uri("http://127.0.0.1:1/")));
+        using var client = new FaultingClient();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new PrimaryTurnRunner(store, TimeProvider.System).RunAsync(client, PrimaryRequestPlan.Create(profile, null), turn, [new AiMessage(Microsoft.Extensions.AI.ChatRole.User, "q")], Token));
+        var stored = (await store.GetBranchPageAsync(chat.Id, null, null, 10, Token)).Messages.Single(m => m.Id == turn.Assistant.Id);
+        Assert.Equal(MessageStatus.Failed, stored.Status);
+        Assert.Equal("partial", stored.Content);
+    }
+
+    [Fact]
+    public async Task ARequestThatDoesNotFitTheContextWindowIsRefusedBeforeSending()
+    {
+        using var directory = new TestDirectory();
+        await using var store = ChatDatabase.Open(directory.Options());
+        await using var server = new SyntheticPrimaryServer(SyntheticModel.Handler(PrimaryTransport.OllamaNative));
+        var profile = FrozenProfile.Freeze(PrimaryProfile.Create("small", PrimaryTransport.OllamaNative, server.BaseUri, Kit.Model, 1024, 256));
+        var chat = await store.CreateChatAsync("synthetic", Token);
+        var turn = await store.SendAsync(chat.Id, "send-0001", null, "synthetic question", Token);
+        using var client = PrimaryClients.Create(profile, vault: null);
+
+        var outcome = await new PrimaryTurnRunner(store, TimeProvider.System).RunAsync(client, PrimaryRequestPlan.Create(profile, null), turn, [new AiMessage(Microsoft.Extensions.AI.ChatRole.User, new string('x', 6000))], Token);
+        Assert.Equal(MessageStatus.Failed, outcome.Status);
+        Assert.Equal("CONTEXT_MANDATORY_EXCEEDS", outcome.Code);
+        Assert.False(outcome.DeliveryUnknown);
+        Assert.Empty(server.Requests);
+    }
+
+    private sealed class FaultingClient : Microsoft.Extensions.AI.IChatClient
+    {
+        public Task<Microsoft.Extensions.AI.ChatResponse> GetResponseAsync(IEnumerable<AiMessage> messages, Microsoft.Extensions.AI.ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public async IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<AiMessage> messages, Microsoft.Extensions.AI.ChatOptions? options = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            yield return new Microsoft.Extensions.AI.ChatResponseUpdate(Microsoft.Extensions.AI.ChatRole.Assistant, "partial");
+            await Task.Yield();
+            throw new InvalidOperationException("store or client fault");
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
 }

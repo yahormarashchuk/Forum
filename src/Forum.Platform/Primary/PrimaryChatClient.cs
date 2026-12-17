@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Forum.Core.Primary;
@@ -327,13 +328,140 @@ internal abstract class StreamDecoder
     /// <summary>The body ended. Throws STREAM_TRUNCATED unless the stream's own end marker was seen.</summary>
     public abstract void End(List<ChatResponseUpdate> output);
 
-    protected ChatResponseUpdate Text(string text)
+    private readonly ThinkBlockFilter _think = new();
+
+    /// <summary>Emits visible text; a leading inline reasoning block is removed and only counted.</summary>
+    protected void EmitText(string text, List<ChatResponseUpdate> output)
     {
-        OutputChars += text.Length;
-        return new ChatResponseUpdate(ChatRole.Assistant, text);
+        var visible = _think.Push(text);
+        DroppedReasoning += _think.TakeDropped();
+        if (visible.Length > 0)
+        {
+            OutputChars += visible.Length;
+            output.Add(new ChatResponseUpdate(ChatRole.Assistant, visible));
+        }
+    }
+
+    /// <summary>Releases text held while deciding whether the reply opens with a reasoning block.</summary>
+    protected void FlushText(List<ChatResponseUpdate> output)
+    {
+        var visible = _think.Flush();
+        DroppedReasoning += _think.TakeDropped();
+        if (visible.Length > 0)
+        {
+            OutputChars += visible.Length;
+            output.Add(new ChatResponseUpdate(ChatRole.Assistant, visible));
+        }
     }
 
     protected static PrimaryEndpointException Truncated() => new(PrimaryErrorCodes.StreamTruncated, requestSent: true);
+}
+
+/// <summary>
+/// Removes a reasoning block that a server without a reasoning parser leaves inline at the start of the answer
+/// ("&lt;think&gt;…&lt;/think&gt;", as Qwen3 and DeepSeek-R1 emit). Tags may be split across deltas. Text that does not
+/// open with the block passes through unchanged; an unterminated block is reasoning to the end and is dropped.
+/// </summary>
+internal sealed class ThinkBlockFilter
+{
+    private const string Open = "<think>";
+    private const string Close = "</think>";
+    private const int MaxLeadingWhitespace = 4096;
+
+    private readonly StringBuilder _pending = new();
+    private State _state;
+    private int _dropped;
+
+    private enum State
+    {
+        Deciding,
+        Inside,
+        AfterBlock,
+        PassThrough,
+    }
+
+    public static string Strip(string text, out int dropped)
+    {
+        var filter = new ThinkBlockFilter();
+        var visible = filter.Push(text) + filter.Flush();
+        dropped = filter.TakeDropped();
+        return visible;
+    }
+
+    public string Push(string text)
+    {
+        switch (_state)
+        {
+            case State.PassThrough:
+                return text;
+            case State.Deciding:
+                _pending.Append(text);
+                var buffered = _pending.ToString();
+                var trimmed = buffered.TrimStart();
+                if (trimmed.StartsWith(Open, StringComparison.Ordinal))
+                {
+                    _dropped += buffered.Length - trimmed.Length + Open.Length;
+                    _pending.Clear();
+                    _state = State.Inside;
+                    return Push(trimmed[Open.Length..]);
+                }
+
+                if ((trimmed.Length < Open.Length && Open.StartsWith(trimmed, StringComparison.Ordinal) && buffered.Length <= MaxLeadingWhitespace))
+                {
+                    return string.Empty;
+                }
+
+                _pending.Clear();
+                _state = State.PassThrough;
+                return buffered;
+            case State.Inside:
+                _pending.Append(text);
+                var inside = _pending.ToString();
+                var end = inside.IndexOf(Close, StringComparison.Ordinal);
+                if (end < 0)
+                {
+                    // Keep only what could still be the start of the closing tag.
+                    var keep = Math.Min(inside.Length, Close.Length - 1);
+                    _dropped += inside.Length - keep;
+                    _pending.Clear().Append(inside, inside.Length - keep, keep);
+                    return string.Empty;
+                }
+
+                _dropped += end + Close.Length;
+                _pending.Clear();
+                _state = State.AfterBlock;
+                return Push(inside[(end + Close.Length)..]);
+            default:
+                var rest = text.TrimStart();
+                if (rest.Length > 0)
+                {
+                    _state = State.PassThrough;
+                }
+
+                return rest;
+        }
+    }
+
+    public string Flush()
+    {
+        var pending = _pending.ToString();
+        _pending.Clear();
+        if (_state == State.Inside)
+        {
+            _dropped += pending.Length;
+            return string.Empty;
+        }
+
+        _state = State.PassThrough;
+        return pending;
+    }
+
+    public int TakeDropped()
+    {
+        var dropped = _dropped;
+        _dropped = 0;
+        return dropped;
+    }
 }
 
 /// <summary>Strict reads of wire JSON: a wrong type is a malformed response, never a different exception.</summary>

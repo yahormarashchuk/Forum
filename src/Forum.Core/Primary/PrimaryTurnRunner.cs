@@ -64,6 +64,19 @@ public sealed class PrimaryTurnRunner(IChatStore store, TimeProvider time)
             return new TurnRunOutcome(status, code, deliveryUnknown, finish, usage?.InputTokenCount, usage?.OutputTokenCount, text.Length, firstToken, _time.GetElapsedTime(started).TotalMilliseconds, plan.Decisions);
         }
 
+        if (plan.Profile is { } profile)
+        {
+            try
+            {
+                PrimaryContext.EnsureFits(profile, messages, plan.Options);
+            }
+            catch (ContextBudgetException e)
+            {
+                // Nothing was sent: the turn fails visibly instead of the endpoint truncating mandatory input.
+                return await Finish(MessageStatus.Failed, e.Code, deliveryUnknown: false).ConfigureAwait(false);
+            }
+        }
+
         try
         {
             await foreach (var update in client.GetStreamingResponseAsync(messages, plan.Options, cancellationToken).ConfigureAwait(false))
@@ -104,6 +117,22 @@ public sealed class PrimaryTurnRunner(IChatStore store, TimeProvider time)
         catch (PrimaryEndpointException e)
         {
             return await Finish(MessageStatus.Failed, e.Code, deliveryUnknown: e.RequestSent).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Any other failure (a store or client fault, a deadline surfacing as a raw cancellation) still leaves a
+            // final status, then propagates. Whether the endpoint generated is unknown.
+            try
+            {
+                await Finish(MessageStatus.Failed, PrimaryErrorCodes.Unexpected, deliveryUnknown: true).ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // The original failure is the one to report.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+            }
+
+            throw;
         }
 
         return await Finish(MessageStatus.Completed, "COMPLETED", deliveryUnknown: false).ConfigureAwait(false);

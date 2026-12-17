@@ -41,6 +41,12 @@ public sealed partial class WindowsCredentialVault : ISecretVault
         try
         {
             var credential = Marshal.PtrToStructure<Credential>(handle);
+            if (credential.CredentialBlobSize == 0 || credential.CredentialBlob == IntPtr.Zero)
+            {
+                // An empty entry (for example written by another tool) holds no usable secret.
+                return null;
+            }
+
             var bytes = new byte[credential.CredentialBlobSize];
             Marshal.Copy(credential.CredentialBlob, bytes, 0, bytes.Length);
             try

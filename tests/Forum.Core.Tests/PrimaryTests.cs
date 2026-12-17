@@ -148,6 +148,49 @@ public sealed partial class PrimaryTests
             StructuredReply.Strict(text, AnswerContext.Default.SumAnswer, a => a.Answer is < 0 or > 1000 ? ["answer out of range"] : []);
     }
 
+    [Theory]
+    [InlineData("v1:chat")]
+    [InlineData("https:/x")]
+    [InlineData("a//b")]
+    [InlineData("../v1/chat")]
+    [InlineData("v1/chat?x=1")]
+    [InlineData("v1/ch%61t")]
+    public void APathThatCouldLeaveTheBaseUriIsRefused(string path)
+    {
+        var profile = PrimaryProfile.Create("p", PrimaryTransport.OpenAiCompatible, new Uri("https://primary.example/base/"), "m", 4096, 512);
+        Assert.Equal("PATH_INVALID", Assert.Throws<PrimaryProfileException>(() => FrozenProfile.Freeze(profile with { ChatPath = path })).Code);
+        Assert.Equal("PATH_INVALID", Assert.Throws<PrimaryProfileException>(() => FrozenProfile.Freeze(profile with { ModelsPath = path })).Code);
+        Assert.Equal("https://primary.example/base/v1/chat/completions", FrozenProfile.Freeze(profile).Profile.ChatUri.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task TheRepairCallIsBudgetedAndSkippedWhenNothingFits()
+    {
+        // 4096-token window, 512 reserved for output: a 60 000-character invalid answer cannot be echoed whole.
+        var frozen = FrozenProfile.Freeze(Profile());
+        var big = new ScriptedClient("{\"answer\": \"" + new string('x', 60_000) + "\"}", """{"answer":5}""");
+        var outcome = await StructuredReply.RequestAsync(big, frozen, null, [new ChatMessage(ChatRole.User, "2+3?")], AnswerSchema, "answer", Parse, Token);
+        Assert.Equal(5, outcome.Value!.Answer);
+        var repair = big.Calls[1].Messages;
+        Assert.True(PrimaryContext.EnsureFits(frozen.Profile, repair, big.Calls[1].Options) > 0);
+        Assert.True(repair[^2].Text.Length < 60_000);
+
+        // Mandatory input that leaves no room for even an empty repair: one call, then the draft.
+        var tight = new ScriptedClient("not json");
+        var mandatory = new ChatMessage(ChatRole.User, new string('y', 9_700));
+        var drafted = await StructuredReply.RequestAsync(tight, frozen, null, [mandatory], AnswerSchema, "answer", Parse, Token);
+        Assert.Equal(1, drafted.Calls);
+        Assert.Single(tight.Calls);
+        Assert.Equal("not json", drafted.Draft);
+
+        // Mandatory input that does not fit at all is refused before any call.
+        var none = new ScriptedClient();
+        await Assert.ThrowsAsync<ContextBudgetException>(() => StructuredReply.RequestAsync(none, frozen, null, [new ChatMessage(ChatRole.User, new string('z', 20_000))], AnswerSchema, "answer", Parse, Token));
+        Assert.Empty(none.Calls);
+    }
+
+    private static StructuredParse<SumAnswer> Parse(string text) => StructuredReply.Strict(text, AnswerContext.Default.SumAnswer);
+
     internal sealed record SumAnswer(int Answer);
 
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectRequiredConstructorParameters = true)]

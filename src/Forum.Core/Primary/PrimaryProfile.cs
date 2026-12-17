@@ -100,10 +100,21 @@ public sealed record PrimaryProfile(
 
 /// <summary>
 /// Profile metadata frozen for one turn or compilation run. <see cref="Fingerprint"/> changes with any field, so a
-/// turn records exactly which destination, model and settings produced it.
+/// turn records exactly which destination, model and settings produced it. <see cref="Freeze"/> is the only way to
+/// make one, so holding a frozen profile means holding a validated one.
 /// </summary>
-public sealed record FrozenProfile(PrimaryProfile Profile, string Fingerprint)
+public sealed class FrozenProfile
 {
+    private FrozenProfile(PrimaryProfile profile, string fingerprint)
+    {
+        Profile = profile;
+        Fingerprint = fingerprint;
+    }
+
+    public PrimaryProfile Profile { get; }
+
+    public string Fingerprint { get; }
+
     public static FrozenProfile Freeze(PrimaryProfile profile)
     {
         var valid = PrimaryProfileRules.Validate(profile);

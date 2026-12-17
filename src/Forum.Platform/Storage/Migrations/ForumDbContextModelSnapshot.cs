@@ -173,7 +173,8 @@ namespace Forum.Platform.Storage.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");

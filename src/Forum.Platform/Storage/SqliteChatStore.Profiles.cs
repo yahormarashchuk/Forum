@@ -63,7 +63,7 @@ public sealed partial class SqliteChatStore
     public Task<bool> DeleteProfileAsync(Guid id, CancellationToken cancellationToken = default) =>
         Write((context, _) => context.PrimaryProfiles.Where(p => p.Id == id).ExecuteDelete() > 0, cancellationToken);
 
-    public Task SaveCapabilitiesAsync(Guid profileId, CapabilityReport report, CancellationToken cancellationToken = default)
+    public Task SaveCapabilitiesAsync(Guid profileId, string expectedFingerprint, CapabilityReport report, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(report);
         var json = JsonSerializer.Serialize(report, PrimaryJsonContext.Default.CapabilityReport);
@@ -75,9 +75,11 @@ public sealed partial class SqliteChatStore
         return Write(
             (context, now) =>
             {
-                if (!context.PrimaryProfiles.Any(p => p.Id == profileId))
+                var fingerprint = context.PrimaryProfiles.Where(p => p.Id == profileId).Select(p => p.Fingerprint).SingleOrDefault()
+                    ?? throw new ChatStoreException("PROFILE_NOT_FOUND");
+                if (fingerprint != expectedFingerprint)
                 {
-                    throw new ChatStoreException("PROFILE_NOT_FOUND");
+                    throw new PrimaryProfileException("PROFILE_CHANGED");
                 }
 
                 context.CapabilityReports.Where(r => r.ProfileId == profileId && (r.ExpiresAt <= now || r.CacheKey == report.CacheKey)).ExecuteDelete();

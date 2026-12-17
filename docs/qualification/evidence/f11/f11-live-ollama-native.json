@@ -4,7 +4,7 @@
   "model": "qwen3:14b",
   "serverVersion": "0.40.22",
   "adapter": "ollama-native/1",
-  "recordedAt": "2026-12-17T17:25:28.7160706\u002B00:00",
+  "recordedAt": "2026-12-17T17:45:16Z",
   "capabilities": {
     "ModelListing": "ObservedWorking (listed)",
     "TextReply": "ObservedWorking (nonempty)",
@@ -33,9 +33,9 @@
       24
     ],
     "outputTokens": [
+      2,
       3,
-      2,
-      2,
+      3,
       3,
       3
     ]
@@ -43,39 +43,39 @@
   "latencyMs": {
     "connect": {
       "n": 1,
-      "p50": 0.61,
-      "p95": 0.61,
-      "max": 0.61
+      "p50": 0.71,
+      "p95": 0.71,
+      "max": 0.71
     },
     "firstByte": {
       "n": 6,
-      "p50": 27.82,
-      "p95": 38.1,
-      "max": 38.1
+      "p50": 28.09,
+      "p95": 38.23,
+      "max": 38.23
     },
     "firstToken": {
       "n": 6,
-      "p50": 27.92,
-      "p95": 38.22,
-      "max": 38.22
+      "p50": 28.18,
+      "p95": 38.33,
+      "max": 38.33
     },
     "streamDrain": {
       "n": 6,
-      "p50": 22.69,
-      "p95": 49.08,
-      "max": 49.08
+      "p50": 45.24,
+      "p95": 45.57,
+      "max": 45.57
     },
     "total": {
       "n": 6,
-      "p50": 53.31,
-      "p95": 87.29,
-      "max": 87.29
+      "p50": 73.13,
+      "p95": 73.88,
+      "max": 73.88
     },
     "cancelToReturn": {
       "n": 3,
-      "p50": 3.07,
-      "p95": 5.19,
-      "max": 5.19
+      "p50": 3.1,
+      "p95": 3.15,
+      "max": 3.15
     }
   },
   "droppedReasoningChars": 0

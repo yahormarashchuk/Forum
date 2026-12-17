@@ -127,9 +127,14 @@ public sealed class OllamaChatClient : PrimaryChatClient
 
         droppedReasoning = Wire.Dropped(message, "thinking");
         var contents = new List<AIContent>();
-        if (Wire.String(message, "content") is { Length: > 0 } text)
+        if (Wire.String(message, "content") is { Length: > 0 } raw)
         {
-            contents.Add(new TextContent(text));
+            var text = ThinkBlockFilter.Strip(raw, out var inline);
+            droppedReasoning += inline;
+            if (text.Length > 0)
+            {
+                contents.Add(new TextContent(text));
+            }
         }
         else if (message["content"] is null)
         {
@@ -225,7 +230,7 @@ public sealed class OllamaChatClient : PrimaryChatClient
             DroppedReasoning += Wire.Dropped(message, "thinking");
             if (Wire.String(message, "content") is { Length: > 0 } text)
             {
-                output.Add(Text(text));
+                EmitText(text, output);
             }
 
             if (message is not null)
@@ -251,6 +256,7 @@ public sealed class OllamaChatClient : PrimaryChatClient
 
         public override void End(List<ChatResponseUpdate> output)
         {
+            FlushText(output);
             if (!Done)
             {
                 throw Truncated();

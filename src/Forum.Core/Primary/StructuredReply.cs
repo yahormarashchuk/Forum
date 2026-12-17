@@ -85,6 +85,8 @@ public static class StructuredReply
             conversation.Add(new ChatMessage(ChatRole.System, "Answer with exactly one JSON value that matches this JSON schema, and nothing else:\n" + PrimaryContext.SchemaText(schema)));
         }
 
+        // Mandatory input must fit before anything is sent (throws ContextBudgetException otherwise).
+        PrimaryContext.EnsureFits(profile.Profile, conversation, plan.Options);
         string answer = string.Empty;
         var diagnostics = ImmutableArray<string>.Empty;
         for (var call = 1; call <= MaxCalls; call++)
@@ -103,11 +105,40 @@ public static class StructuredReply
                 diagnostics = ["INVALID"];
             }
 
-            conversation.Add(new ChatMessage(ChatRole.Assistant, answer.Length > MaxRepairEchoChars ? answer[..MaxRepairEchoChars] : answer));
-            conversation.Add(new ChatMessage(ChatRole.User, "The previous answer did not match the required JSON schema. Problems: " + string.Join("; ", diagnostics) + ". Return only one corrected JSON value that matches the schema, with no other text."));
+            if (call == MaxCalls || Repair(profile.Profile, conversation, plan.Options, answer, diagnostics) is not { } repair)
+            {
+                // No room for a repair inside the context window: keep the draft rather than send a truncated prompt.
+                return new StructuredOutcome<T>(null, answer, diagnostics, call, mode, plan.Decisions);
+            }
+
+            conversation.AddRange(repair);
         }
 
         return new StructuredOutcome<T>(null, answer, diagnostics, MaxCalls, mode, plan.Decisions);
+    }
+
+    /// <summary>
+    /// The repair turn: the previous answer (echo capped, then shortened further until the request fits the input
+    /// budget) and the diagnostics. Null when even an empty echo does not fit.
+    /// </summary>
+    private static ChatMessage[]? Repair(PrimaryProfile profile, List<ChatMessage> conversation, ChatOptions options, string answer, ImmutableArray<string> diagnostics)
+    {
+        var instruction = new ChatMessage(ChatRole.User, "The previous answer did not match the required JSON schema. Problems: " + string.Join("; ", diagnostics) + ". Return only one corrected JSON value that matches the schema, with no other text.");
+        foreach (var cap in new[] { MaxRepairEchoChars, 16 * 1024, 4 * 1024, 1024, 0 })
+        {
+            var echo = new ChatMessage(ChatRole.Assistant, answer.Length > cap ? answer[..cap] : answer);
+            ChatMessage[] repair = [echo, instruction];
+            try
+            {
+                PrimaryContext.EnsureFits(profile, [.. conversation, .. repair], options);
+                return repair;
+            }
+            catch (ContextBudgetException)
+            {
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

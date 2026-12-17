@@ -65,15 +65,23 @@ public sealed class CapabilityProber(TimeProvider time)
         ArgumentNullException.ThrowIfNull(profile);
         var p = profile.Profile;
         var observed = new Dictionary<PrimaryCapability, CapabilityObservation>();
+        string? halted = null;
         bool Skip(PrimaryCapability capability)
         {
-            if (!p.DisabledCapabilities.Contains(capability))
+            if (p.DisabledCapabilities.Contains(capability))
             {
-                return false;
+                observed[capability] = new CapabilityObservation(capability, CapabilityState.Disabled, "disabled_in_profile");
+                return true;
             }
 
-            observed[capability] = new CapabilityObservation(capability, CapabilityState.Disabled, "disabled_in_profile");
-            return true;
+            // After an auth, rate-limit, TLS or connection failure further probes would only spend quota on the same error.
+            if (halted is not null)
+            {
+                observed[capability] = new CapabilityObservation(capability, CapabilityState.Unknown, "skipped_after_" + halted);
+                return true;
+            }
+
+            return false;
         }
 
         void Set(PrimaryCapability capability, bool working, string detail) =>
@@ -114,6 +122,11 @@ public sealed class CapabilityProber(TimeProvider time)
         {
             var (response, code) = await GenerateAsync(client, TextPrompt, Options(), cancellationToken).ConfigureAwait(false);
             Set(PrimaryCapability.TextReply, response is { Text.Length: > 0 }, response is null ? code! : response.Text.Length > 0 ? "nonempty" : "empty");
+            if (response is null && IsFatal(code!))
+            {
+                halted = code;
+            }
+
             if (response is not null && !Skip(PrimaryCapability.Usage))
             {
                 Set(PrimaryCapability.Usage, response.Usage is { InputTokenCount: not null, OutputTokenCount: not null }, response.Usage is null ? "absent" : "counts");
@@ -188,6 +201,11 @@ public sealed class CapabilityProber(TimeProvider time)
             }
         }
 
+        foreach (var capability in Enum.GetValues<PrimaryCapability>().Where(c => halted is not null && !observed.ContainsKey(c)))
+        {
+            Skip(capability);
+        }
+
         var now = _time.GetUtcNow();
         return new CapabilityReport(
             CapabilityReport.KeyFor(p, version, client.AdapterVersion),
@@ -231,6 +249,12 @@ public sealed class CapabilityProber(TimeProvider time)
             }
         }
     }
+
+    private static bool IsFatal(string code) =>
+        code is PrimaryErrorCodes.ConnectFailed or PrimaryErrorCodes.ConnectTimeout or PrimaryErrorCodes.TlsRejected
+        || code.StartsWith(PrimaryErrorCodes.RateLimited, StringComparison.Ordinal)
+        || code.StartsWith(PrimaryErrorCodes.RedirectRefused, StringComparison.Ordinal)
+        || code is "HTTP_STATUS_401" or "HTTP_STATUS_403" or "HTTP_STATUS_404";
 
     private static bool IsObject(string text)
     {

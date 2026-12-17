@@ -85,6 +85,9 @@ public sealed record SettingDecision(string Setting, SettingDisposition Disposit
 /// </summary>
 public sealed record PrimaryRequestPlan(ChatOptions Options, ImmutableArray<SettingDecision> Decisions)
 {
+    /// <summary>The profile the plan was made for; the turn runner budgets the request against it before sending.</summary>
+    public PrimaryProfile? Profile { get; init; }
+
     public static PrimaryRequestPlan Create(FrozenProfile frozen, CapabilityReport? report, ChatOptions? requested = null)
     {
         ArgumentNullException.ThrowIfNull(frozen);
@@ -170,6 +173,6 @@ public sealed record PrimaryRequestPlan(ChatOptions Options, ImmutableArray<Sett
             Keep("response_format", PrimaryCapability.JsonSchema);
         }
 
-        return new PrimaryRequestPlan(options, decisions.ToImmutable());
+        return new PrimaryRequestPlan(options, decisions.ToImmutable()) { Profile = profile };
     }
 }

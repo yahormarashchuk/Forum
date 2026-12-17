@@ -88,6 +88,22 @@ public static class PrimaryContext
     }
 
     /// <summary>
+    /// Refuses a request whose messages, with tool/schema overhead, exceed the input budget: an endpoint such as
+    /// Ollama truncates the head of an oversized prompt silently, which would drop mandatory context.
+    /// </summary>
+    /// <exception cref="ContextBudgetException">The messages do not fit.</exception>
+    public static int EnsureFits(PrimaryProfile profile, IEnumerable<ChatMessage> messages, ChatOptions? options, double calibration = 1)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(messages);
+        calibration = Math.Clamp(calibration, 1, 4);
+        var overhead = (int)Math.Ceiling(Overhead(options) * calibration);
+        var needed = (int)Math.Ceiling(messages.Sum(Estimate) * calibration);
+        var budget = InputBudget(profile, overhead);
+        return needed > budget ? throw new ContextBudgetException(needed, budget) : needed;
+    }
+
+    /// <summary>
     /// Raises the calibration factor when observed input usage exceeded the estimate (never lowers it; capped at 4).
     /// </summary>
     public static double Calibrate(double current, int estimatedTokens, long? observedInputTokens)

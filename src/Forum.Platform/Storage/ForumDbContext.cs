@@ -82,7 +82,8 @@ public sealed class ForumDbContext(DbContextOptions<ForumDbContext> options) : D
                 t.HasCheckConstraint("CK_PrimaryProfiles_Definition", "length(\"Definition\") <= " + PrimaryProfileRow.MaxDefinitionLength);
             });
             profile.HasKey(p => p.Id);
-            profile.Property(p => p.Name).IsRequired().HasMaxLength(Forum.Core.Primary.PrimaryProfileRules.MaxNameLength);
+            // Names are unique regardless of case, so "Local" and "local" cannot both exist.
+            profile.Property(p => p.Name).IsRequired().HasMaxLength(Forum.Core.Primary.PrimaryProfileRules.MaxNameLength).UseCollation("NOCASE");
             profile.Property(p => p.Definition).IsRequired();
             profile.Property(p => p.Fingerprint).IsRequired().HasMaxLength(71);
             profile.Property(p => p.Version).IsConcurrencyToken();

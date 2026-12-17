@@ -63,6 +63,10 @@ public static class PrimaryErrorCodes
     public const string ContentUnsupported = "CONTENT_UNSUPPORTED";
     public const string SecretMissing = "SECRET_MISSING";
     public const string ConnectionLost = "CONNECTION_LOST";
+
+    public const string EndpointInvalid = "ENDPOINT_INVALID";
+
+    public const string Unexpected = "UNEXPECTED";
 }
 
 /// <summary>Kinds of request the adapters make.</summary>
@@ -122,7 +126,11 @@ public interface IPrimaryProfileStore
     /// <summary>Deletes a profile and its cached capability reports.</summary>
     Task<bool> DeleteProfileAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task SaveCapabilitiesAsync(Guid profileId, CapabilityReport report, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Caches a probe report for the profile version it was made with; PROFILE_CHANGED when the profile was edited
+    /// since (a report for the old definition must not describe the new one).
+    /// </summary>
+    Task SaveCapabilitiesAsync(Guid profileId, string expectedFingerprint, CapabilityReport report, CancellationToken cancellationToken = default);
 
     /// <summary>The newest report under <paramref name="cacheKey"/> that is still fresh at <paramref name="now"/>.</summary>
     Task<CapabilityReport?> GetCapabilitiesAsync(Guid profileId, string cacheKey, DateTimeOffset now, CancellationToken cancellationToken = default);

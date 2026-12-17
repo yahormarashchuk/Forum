@@ -311,7 +311,7 @@ internal static class TestCertificates
     }
 
     /// <summary>A server certificate issued by <paramref name="ca"/> for <paramref name="ip"/> or <paramref name="dns"/>.</summary>
-    public static X509Certificate2 Leaf(X509Certificate2 ca, IPAddress? ip = null, string? dns = null)
+    public static X509Certificate2 Leaf(X509Certificate2 ca, IPAddress? ip = null, string? dns = null, string usage = "1.3.6.1.5.5.7.3.1")
     {
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=forum-synthetic", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -327,7 +327,7 @@ internal static class TestCertificates
         }
 
         request.CertificateExtensions.Add(names.Build());
-        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(usage)], false));
         var serial = RandomNumberGenerator.GetBytes(12);
         using var issued = request.Create(ca, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddDays(7), serial);
         using var withKey = issued.CopyWithPrivateKey(key);

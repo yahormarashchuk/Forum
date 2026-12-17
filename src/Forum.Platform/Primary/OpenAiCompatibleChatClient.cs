@@ -101,9 +101,13 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
         var message = Wire.Obj(choice, "message") ?? throw Wire.Malformed();
         droppedReasoning = Wire.Dropped(message, "reasoning_content", "reasoning", "thinking");
         var contents = new List<AIContent>();
-        if (Wire.String(message, "content") is { Length: > 0 } text)
+        if (Wire.String(message, "content") is { Length: > 0 } raw && ThinkBlockFilter.Strip(raw, out var inline) is var text)
         {
-            contents.Add(new TextContent(text));
+            droppedReasoning += inline;
+            if (text.Length > 0)
+            {
+                contents.Add(new TextContent(text));
+            }
         }
 
         var calls = Wire.Array(message, "tool_calls") ?? [];
@@ -149,10 +153,18 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
         private readonly System.Text.StringBuilder _data = new();
         private readonly SortedDictionary<int, (string Id, string Name, System.Text.StringBuilder Arguments)> _calls = [];
         private bool _hasData;
+        private bool _started;
         private ChatFinishReason? _finish;
 
         public override void Feed(string line, List<ChatResponseUpdate> output)
         {
+            // The event-stream format allows one leading byte order mark.
+            if (!_started)
+            {
+                _started = true;
+                line = line.TrimStart('\uFEFF');
+            }
+
             if (line.Length == 0)
             {
                 Dispatch(output);
@@ -187,6 +199,7 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
         public override void End(List<ChatResponseUpdate> output)
         {
             Dispatch(output);
+            FlushText(output);
             if (!Done)
             {
                 throw Truncated();
@@ -208,7 +221,7 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
                 return;
             }
 
-            if (data == "[DONE]")
+            if (data.Trim() == "[DONE]")
             {
                 Done = true;
                 if (_calls.Count > 0)
@@ -227,7 +240,7 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
                 DroppedReasoning += Wire.Dropped(delta, "reasoning_content", "reasoning", "thinking");
                 if (Wire.String(delta, "content") is { Length: > 0 } text)
                 {
-                    output.Add(Text(text));
+                    EmitText(text, output);
                 }
 
                 foreach (var node in Wire.Array(delta, "tool_calls") ?? [])
@@ -253,7 +266,8 @@ public sealed class OpenAiCompatibleChatClient : PrimaryChatClient
 
         private void Accumulate(JsonObject call)
         {
-            var index = (int)(Wire.Long(call, "index") ?? _calls.Count);
+            var raw = Wire.Long(call, "index") ?? _calls.Count;
+            var index = raw is < 0 or > 1000 ? -1 : (int)raw;
             if (!_calls.TryGetValue(index, out var entry))
             {
                 if (_calls.Count >= MaxToolCalls || index is < 0 or > 1000)

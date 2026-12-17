@@ -34,7 +34,7 @@ F11 adds a profile registry, two wire adapters (OpenAI-compatible and native Oll
 | Criterion | Evidence |
 |---|---|
 | Both profiles complete a synthetic turn | `TurnTests.BothProfilesCompleteATurnIntoTheStore` (both transports, real store, paced stream): `Completed`, text and usage stored, one request. Live: 5 turns per protocol completed (`f11-live-*.json`) |
-| Both profiles cancel a synthetic turn | `TurnTests.BothProfilesCancelATurnAndCloseTheConnectionPromptly`: `Cancelled`, `DeliveryUnknown`, the checkpointed prefix kept, socket closed. Synthetic: cancel→return **2.3–2.4 ms**, cancel→socket closed **0.15–0.46 ms** (`f11-synthetic-cancel-*.json`). Live: 3 cancels per protocol, cancel→return p50 **3.0–3.1 ms**, max 5.2 ms |
+| Both profiles cancel a synthetic turn | `TurnTests.BothProfilesCancelATurnAndCloseTheConnectionPromptly`: `Cancelled`, `DeliveryUnknown`, the checkpointed prefix kept, socket closed. Synthetic: cancel→return **2.3–2.9 ms**, cancel→socket closed **0.11–0.78 ms** (`f11-synthetic-cancel-*.json`). Live: 3 cancels per protocol, cancel→return p50 **2.4–3.1 ms**, max 3.2 ms |
 | Unsupported settings are visible | `ProberTests.ALimitedEndpointIsRecordedHonestly…`: seed `HTTP_STATUS_400`, schema failing, tools `no_tool_call`, stream usage absent, listing failing, effort disabled; the plan shows `seed: Dropped`, `reasoning_effort: Dropped (disabled in profile)`, `response_format: Downgraded`, `temperature: Sent (observed working)`, and the factory stops requesting stream usage |
 | Malformed schema output remains a draft | `PrimaryTests.AMalformedStructuredAnswerGetsOneRepairThenRemainsAnEditableDraft`: two calls, then `Draft` with diagnostics; a repairable answer succeeds on call two; JSON-mode fallback states the schema in the prompt |
 | Unknown delivery never triggers silent duplicate inference | `TurnTests.AnAmbiguousFailure…`: truncated stream → `Failed`, `STREAM_TRUNCATED`, `DeliveryUnknown`; same-ID resend → `ALREADY_RECORDED`; a reply interrupted by shutdown is `Partial` after restart and its resend starts nothing. **One request in total**. `RateLimitingCarriesRetryAfterAndIsNotRetried`; `ReadsAreRetriedWithBackoffButGenerationsAreNot` (9 generation probes → 9 requests despite 503s) |
@@ -68,18 +68,43 @@ Both protocols observed **all 13 capabilities working** (listing, text, usage, s
 
 | Latency (ms) | Native `/api/chat` | OpenAI-compatible `/v1` |
 |---|---|---|
-| Connect (pooled after the first) | 0.61 (n=1) | 0.61 (n=1) |
-| First token p50 / p95 | 27.9 / 38.2 | 30.7 / 41.4 |
-| Stream drain p50 / p95 | 22.7 / 49.1 | 45.4 / 51.1 |
-| Total p50 / p95 | 53.3 / 87.3 | 75.7 / 81.9 |
-| Cancel → return p50 / max | 3.07 / 5.19 | 2.99 / 3.14 |
+| Connect (pooled after the first) | 0.71 (n=1) | 0.49 (n=1) |
+| First token p50 / p95 | 28.2 / 38.3 | 30.5 / 40.4 |
+| Stream drain p50 / p95 | 45.2 / 45.6 | 45.4 / 48.4 |
+| Cancel → return p50 / max | 3.10 / 3.15 | 2.41 / 2.49 |
 
 **Finding.** The first live probe of `/v1` without a reasoning setting reported text, streaming, JSON, schema and tools as *failing*. `qwen3` thinks by default there, and the 64-token probe budget went entirely to reasoning, which Forum drops. The observation was honest but measured a configuration the profile does not run. Probes now carry the profile's own reasoning setting (`ProbesRunWithTheProfilesOwnReasoningSetting`). A thinking model's profile must state its effort.
+
+## Independent review
+
+The reviewer was a separate Claude agent; Codex was unavailable. It reviewed the diff at `8e05944` and found no blockers. Every should-fix item was fixed, and each fix has a regression test:
+
+| Finding | Fix | Test |
+|---|---|---|
+| A TLS handshake that never completed was reported as `FIRST_BYTE_TIMEOUT`, sent | The connection counts as established only after TLS (`PlaintextStreamFilter`). Until then a timeout is `CONNECT_TIMEOUT` and a connection error is `CONNECT_FAILED`, both unsent | `AHandshakeThatNeverCompletesIsAConnectTimeout…` |
+| `FrozenProfile` could be constructed without validation | `Freeze` is the only constructor. The connection re-validates the profile and checks that each request stays on the base origin and path | Compile-time; path tests |
+| A colon in a path (`v1:chat`, `https:/x`) passed validation | Paths are an allow-list of plain segments, and the resolved URI must keep the base scheme, authority and path | `APathThatCouldLeaveTheBaseUriIsRefused` |
+| The turn runner left `Streaming` on an unexpected exception | It writes `Failed`/`UNEXPECTED` (delivery unknown), then rethrows. A raw total-deadline cancellation now maps to `TOTAL_TIMEOUT` | `AnUnexpectedFailureStillLeavesAFinalStatus…` |
+| Inline `<think>` blocks in `content` were stored | A streaming filter drops a leading block (tags may be split) and counts it; ordinary text passes unchanged | `AnInlineReasoningBlockIsDropped…` (both wires, 1–64-byte writes), `AWholeResponseDrops…`, filter unit test |
+| Context was not budgeted on the repair call or the turn | `EnsureFits` runs before the first structured call, each repair (the echo shrinks from 64 KiB to 0, otherwise the result is the draft) and every turn (`CONTEXT_MANDATORY_EXCEEDS`, nothing sent) | `TheRepairCallIsBudgeted…`, `ARequestThatDoesNotFitTheContextWindow…` |
+| The secret-in-database test was vacuous | The canary now authenticates a probe and a turn against the TLS synthetic server, through a vault. Database, WAL, SHM and backups are byte-scanned (UTF-8 and UTF-16) while the store is open and after it closes | `TheDatabaseHoldsTheVaultReferenceNeverTheSecret` |
+
+Nits fixed:
+- Profile names are unique regardless of case (`NOCASE`).
+- A capability report must match the current fingerprint (`PROFILE_CHANGED`).
+- Organization-root leaves need server-auth usage.
+- Telemetry failures can no longer mask a result or skip disposal.
+- An empty vault blob reads as missing.
+- Event streams tolerate a byte order mark and a padded `[DONE]`.
+- Large tool-call indices cannot wrap.
+- The prober stops after an auth, rate-limit, TLS, redirect or connection failure, and reports the rest as `Unknown (skipped_after_…)`.
+
+Not changed: bare-CR line endings in an event stream (no server observed using them; such a stream fails as malformed or truncated, never silently).
 
 ## Limits and follow-ups
 
 - **Cancellation is client-side.** Closing the stream cannot prove the server stopped generating, so cancelled and ambiguous outcomes carry `DeliveryUnknown`. Retry is a visible regenerate with a new send ID.
-- **Organization roots** are validated with a custom chain (name and chain errors still fail; revocation is not checked for these private roots). Public endpoints use normal OS validation.
+- **Organization roots** are validated with a custom chain: name and chain errors still fail, and the leaf must carry server-authentication usage. Revocation is not checked for these private roots. Public endpoints use normal OS validation.
 - **No proxy support.** The system proxy is ignored. A corporate-proxy profile needs an explicit decision.
 - **Per-turn provenance** (profile fingerprint and capability key stored on each turn) is F12's history work. F11 persists the send ID per action, the profile, and the capability cache.
 - **Live remote profile.** The secured profile is qualified against the synthetic TLS server with a vault-held canary. No third-party hosted endpoint was called (no account or allowance is approved for one).

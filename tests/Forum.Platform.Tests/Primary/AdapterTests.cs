@@ -387,4 +387,78 @@ public sealed class AdapterTests
         Assert.Empty(server.Requests);
         Assert.Equal(PrimaryErrorCodes.SecretMissing, Assert.Throws<PrimaryEndpointException>(() => PrimaryClients.Create(FrozenProfile.Freeze(Kit.Profile(transport, server.BaseUri) with { Auth = new PrimaryAuth("Authorization", "absent", "Bearer") }), vault: null)).Code);
     }
+
+    [Fact]
+    public async Task AHandshakeThatNeverCompletesIsAConnectTimeoutAndTheRequestWasNeverSent()
+    {
+        // TCP is accepted, TLS never answers: the request cannot have been written.
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var accepted = listener.AcceptTcpClientAsync(Token).AsTask();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var profile = Kit.Profile(PrimaryTransport.OpenAiCompatible, new Uri("https://127.0.0.1:" + port + "/"), Kit.Fast with { Connect = TimeSpan.FromMilliseconds(500), FirstByte = TimeSpan.FromSeconds(3) });
+        using var client = Kit.Client(profile);
+        var failure = await Assert.ThrowsAsync<PrimaryEndpointException>(() => client.GetResponseAsync(Kit.Ask(), cancellationToken: Token));
+        Assert.Equal(PrimaryErrorCodes.ConnectTimeout, failure.Code);
+        Assert.False(failure.RequestSent);
+        (await accepted).Dispose();
+    }
+
+    [Fact]
+    public async Task AnOrganizationRootDoesNotMakeANonServerCertificateAcceptable()
+    {
+        var (ca, caPem) = TestCertificates.Authority();
+        using (ca)
+        using (var clientAuth = TestCertificates.Leaf(ca, ip: IPAddress.Loopback, usage: "1.3.6.1.5.5.7.3.2"))
+        {
+            await using var server = new SyntheticPrimaryServer(_ => Kit.Stream(PrimaryTransport.OpenAiCompatible, ["x"]), clientAuth);
+            using var client = Kit.Client(Kit.Profile(PrimaryTransport.OpenAiCompatible, server.BaseUri) with { TrustRootsPem = [caPem] });
+            var failure = await Assert.ThrowsAsync<PrimaryEndpointException>(() => Kit.Drain(client.GetStreamingResponseAsync(Kit.Ask(), cancellationToken: Token)));
+            Assert.Equal(PrimaryErrorCodes.TlsRejected, failure.Code);
+            Assert.Empty(server.Requests);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(FragmentCases))]
+    public async Task AnInlineReasoningBlockIsDroppedEvenWhenItsTagsAreSplit(PrimaryTransport transport, int size)
+    {
+        await using var server = new SyntheticPrimaryServer(_ => Kit.Stream(transport, ["<thi", "nk>SECRET-INLINE ", "reasoning</th", "ink>\n\n", "Visible ", "<think>kept</think>"]).Fragment(size));
+        var telemetry = new RecordingTelemetry();
+        using var client = Kit.Client(transport, server, telemetry);
+        var (text, _) = await Kit.Drain(client.GetStreamingResponseAsync(Kit.Ask(), cancellationToken: Token));
+        Assert.Equal("Visible <think>kept</think>", text);
+        Assert.True(Assert.Single(telemetry.Records).DroppedReasoningChars >= "SECRET-INLINE reasoning".Length);
+    }
+
+    [Fact]
+    public async Task AWholeResponseDropsItsInlineReasoningBlockToo()
+    {
+        await using var server = new SyntheticPrimaryServer(_ => SyntheticResponse.Json("""{"model":"m","message":{"role":"assistant","content":"<think>SECRET</think>\nanswer"},"done":true,"done_reason":"stop"}"""));
+        using var client = Kit.Client(PrimaryTransport.OllamaNative, server);
+        Assert.Equal("answer", (await client.GetResponseAsync(Kit.Ask(), cancellationToken: Token)).Text);
+    }
+
+    [Fact]
+    public async Task AnEventStreamWithAByteOrderMarkAndAPaddedDoneMarkerCompletes()
+    {
+        var body = new List<byte>([0xEF, 0xBB, 0xBF]);
+        body.AddRange(Encoding.UTF8.GetBytes("data: " + Kit.Delta("fine") + "\n\ndata: [DONE] \n\n"));
+        await using var server = new SyntheticPrimaryServer(_ => SyntheticResponse.Body("text/event-stream", [.. body]));
+        using var client = Kit.Client(PrimaryTransport.OpenAiCompatible, server);
+        Assert.Equal("fine", (await Kit.Drain(client.GetStreamingResponseAsync(Kit.Ask(), cancellationToken: Token))).Text);
+    }
+
+    [Fact]
+    public void TheThinkFilterPassesOrdinaryTextThroughUnchanged()
+    {
+        foreach (var text in new[] { "<the answer>", "  <thinking aloud", "answer <think>x</think>", "<", "" })
+        {
+            Assert.Equal(text, ThinkBlockFilter.Strip(text, out var dropped));
+            Assert.Equal(0, dropped);
+        }
+
+        Assert.Equal(string.Empty, ThinkBlockFilter.Strip("<think>never closed", out var unterminated));
+        Assert.Equal("<think>never closed".Length, unterminated);
+    }
 }

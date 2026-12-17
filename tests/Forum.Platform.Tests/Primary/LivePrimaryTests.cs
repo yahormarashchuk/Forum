@@ -53,7 +53,7 @@ public sealed class LivePrimaryTests
         using var directory = new TestDirectory();
         await using var store = ChatDatabase.Open(directory.Options());
         await store.SaveProfileAsync(profile.Profile, 0, token);
-        await store.SaveCapabilitiesAsync(profile.Profile.Id, report, token);
+        await store.SaveCapabilitiesAsync(profile.Profile.Id, profile.Fingerprint, report, token);
         var chat = await store.CreateChatAsync("live synthetic", token);
         var runner = new PrimaryTurnRunner(store, TimeProvider.System);
         using var client = PrimaryClients.Create(profile, vault: null, telemetry, report);

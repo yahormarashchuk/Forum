@@ -61,10 +61,10 @@ public static class PrimaryProfileRules
             throw new PrimaryProfileException("ENDPOINT_INSECURE");
         }
 
-        Path(profile.ChatPath);
+        Path(baseUri, profile.ChatPath);
         if (profile.ModelsPath is not null)
         {
-            Path(profile.ModelsPath);
+            Path(baseUri, profile.ModelsPath);
         }
 
         if (string.IsNullOrWhiteSpace(profile.Model) || profile.Model.Length > MaxModelLength || profile.Model.Any(char.IsControl))
@@ -179,10 +179,20 @@ public static class PrimaryProfileRules
         return new Uri(path.EndsWith('/') ? path : path + "/");
     }
 
-    private static void Path(string? path)
+    /// <summary>
+    /// A relative path of plain segments that resolves under the base URI: same scheme, host, port and base path.
+    /// A colon would let the path parse as a scheme ("v1:chat") or an absolute path ("https:/x").
+    /// </summary>
+    private static void Path(Uri baseUri, string? path)
     {
-        if (string.IsNullOrWhiteSpace(path) || path.Length > 200 || path.StartsWith('/') || path.Contains("://", StringComparison.Ordinal)
-            || path.Split('/').Any(s => s is "." or "..") || path.Any(c => char.IsControl(c) || c is '?' or '#' or '\\' or ' ' or '%'))
+        if (string.IsNullOrWhiteSpace(path) || path.Length > 200 || path.StartsWith('/')
+            || path.Split('/').Any(s => s is "" or "." or "..") || !path.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '/' or '~'))
+        {
+            throw new PrimaryProfileException("PATH_INVALID");
+        }
+
+        var resolved = new Uri(baseUri, path);
+        if (resolved.Scheme != baseUri.Scheme || resolved.Authority != baseUri.Authority || !resolved.AbsolutePath.StartsWith(baseUri.AbsolutePath, StringComparison.Ordinal))
         {
             throw new PrimaryProfileException("PATH_INVALID");
         }
