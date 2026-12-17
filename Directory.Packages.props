@@ -7,8 +7,12 @@
   </PropertyGroup>
   <ItemGroup Label="Production">
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.1" />
+    <!-- Authoritative private store (ADR 006, docs/DATA-MODEL.md). Native SQLite 3.54.0 via SQLitePCLRaw 2.1.14. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Test">
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <!-- Design-time only: the startup project for dotnet-ef migrations (tests/Forum.Platform.Tests). -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
   </ItemGroup>
 </Project>

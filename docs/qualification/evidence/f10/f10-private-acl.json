@@ -1,0 +1,37 @@
+{
+  "rootProtected": true,
+  "aces": {
+    ".": [
+      "S-1-5-18",
+      "OWNER"
+    ],
+    "forum.db": [
+      "S-1-5-18",
+      "OWNER"
+    ],
+    "forum.db-wal": [
+      "S-1-5-18",
+      "OWNER"
+    ],
+    "forum.db-shm": [
+      "S-1-5-18",
+      "OWNER"
+    ],
+    "backups": [
+      "S-1-5-18",
+      "OWNER"
+    ],
+    "backups/forum-20261217T143626375Z-20261217142904_InitialChatHistory.db": [
+      "S-1-5-18",
+      "OWNER"
+    ],
+    "backups/forum-20261217T143626375Z-20261217142904_InitialChatHistory.db.manifest.json": [
+      "S-1-5-18",
+      "OWNER"
+    ],
+    "instance.lock": [
+      "S-1-5-18",
+      "OWNER"
+    ]
+  }
+}

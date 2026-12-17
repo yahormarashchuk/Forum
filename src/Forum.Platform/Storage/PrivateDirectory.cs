@@ -1,0 +1,89 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
+using Forum.Core.Chats;
+
+namespace Forum.Platform.Storage;
+
+/// <summary>
+/// The per-profile data directory: on a local fixed volume, never a reparse point, owned by the current user, with a
+/// protected DACL granting only that user and SYSTEM. Database, WAL, SHM and backups inherit it.
+/// </summary>
+internal static class PrivateDirectory
+{
+    public static string Ensure(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            throw new ChatStoreException("DATA_DIRECTORY_NOT_LOCAL");
+        }
+
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (OperatingSystem.IsWindows())
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(full)!);
+            if (drive.DriveType != DriveType.Fixed || drive.DriveFormat is not ("NTFS" or "ReFS"))
+            {
+                throw new ChatStoreException("DATA_DIRECTORY_NOT_LOCAL");
+            }
+
+            EnsureWindows(full);
+        }
+        else
+        {
+            Directory.CreateDirectory(full, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(full, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        return full;
+    }
+
+    /// <summary>The DACL a private directory must carry, for tests and evidence.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static DirectorySecurity Security()
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.SetOwner(CurrentUser());
+        const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        security.AddAccessRule(new FileSystemAccessRule(CurrentUser(), FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+        return security;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static SecurityIdentifier CurrentUser()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return identity.User!;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void EnsureWindows(string full)
+    {
+        var directory = new DirectoryInfo(full);
+        if (!directory.Exists)
+        {
+            if (directory.Parent is { Exists: false } parent)
+            {
+                parent.Create();
+            }
+
+            directory.Create(Security());
+            return;
+        }
+
+        if (directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            throw new ChatStoreException("DATA_DIRECTORY_REPARSE_POINT");
+        }
+
+        var owner = directory.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
+        if (owner is not SecurityIdentifier sid || sid != CurrentUser())
+        {
+            throw new ChatStoreException("DATA_DIRECTORY_OWNER_UNEXPECTED");
+        }
+
+        // Re-applying the protected DACL by name propagates it to existing children (database, WAL, backups).
+        directory.SetAccessControl(Security());
+    }
+}

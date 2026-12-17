@@ -1,0 +1,21 @@
+{
+  "branchMessages": 10000,
+  "fullWalk": {
+    "pageSize": 100,
+    "pages": 100,
+    "ms": 377.8
+  },
+  "concurrent": {
+    "readers": 4,
+    "pageSize": 50,
+    "reads": 1000,
+    "readP50Ms": 5,
+    "readP95Ms": 7.84,
+    "readP99Ms": 8.9,
+    "readMaxMs": 28.46,
+    "writerTurns": 100,
+    "commitP50Ms": 2.6,
+    "commitP95Ms": 3.47,
+    "synchronous": "FULL"
+  }
+}
