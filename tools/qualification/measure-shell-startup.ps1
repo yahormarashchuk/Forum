@@ -45,7 +45,10 @@ try {
         $report = Get-Content $trace -Raw | ConvertFrom-Json
         $marks = [ordered]@{}
         foreach ($mark in $report.marks) { $marks[$mark.name] = $mark.millisecondsSinceProcessStart }
-        $launches += [pscustomobject]@{ run = $i; exitCode = $process.ExitCode; launchToExitMs = [math]::Round($wall.Elapsed.TotalMilliseconds, 1); marks = $marks }
+        # A launch whose first frame never came within the fallback period releases deferred work at
+        # 'interactive-fallback' instead; it counts as that launch's interactive time, never as missing.
+        $releasedBy = if ($marks.Contains('interactive')) { 'interactive' } elseif ($marks.Contains('interactive-fallback')) { 'interactive-fallback' } else { throw "Launch $i recorded no interactive mark" }
+        $launches += [pscustomobject]@{ run = $i; exitCode = $process.ExitCode; launchToExitMs = [math]::Round($wall.Elapsed.TotalMilliseconds, 1); releasedBy = $releasedBy; interactiveMs = $marks[$releasedBy]; marks = $marks }
     }
 } finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
@@ -53,7 +56,11 @@ try {
 
 $summary = [ordered]@{}
 foreach ($name in @('main-entered', 'app-initialized', 'shell-opened', 'first-frame', 'interactive')) {
-    $values = [double[]]@($launches | ForEach-Object { $_.marks[$name] } | Where-Object { $null -ne $_ })
+    $values = if ($name -eq 'interactive') {
+        [double[]]@($launches | ForEach-Object { $_.interactiveMs })
+    } else {
+        [double[]]@($launches | ForEach-Object { $_.marks[$name] } | Where-Object { $null -ne $_ })
+    }
     if ($values.Count -eq 0) { continue }
     $summary[$name] = [ordered]@{
         p50 = Get-Percentile $values 50
@@ -69,6 +76,7 @@ $result = [ordered]@{
     executable = [IO.Path]::GetFileName($exe)
     os = [Environment]::OSVersion.VersionString
     processorCount = [Environment]::ProcessorCount
+    fallbackRuns = @($launches | Where-Object { $_.releasedBy -ne 'interactive' }).Count
     runs = $launches
     summary = $summary
 }

@@ -116,7 +116,15 @@ internal sealed class DeferredStartup : IAsyncDisposable
             run = _run;
         }
 
-        await _cancellation.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await _cancellation.CancelAsync().ConfigureAwait(false);
+        }
+        catch (AggregateException)
+        {
+            // A callback an initializer registered on the token threw; the run is still awaited below.
+        }
+
         if (run is not null)
         {
             await run.ConfigureAwait(false);

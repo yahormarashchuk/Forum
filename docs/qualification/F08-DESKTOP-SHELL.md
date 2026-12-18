@@ -20,14 +20,14 @@ F08 replaces the placeholder `Forum.Desktop` entry point with an Avalonia 12 she
 |---|---|---|
 | Shell | `Shell/MainWindow.axaml`, `ShellViewModel` | Left navigation: product name as text (no logo was supplied), New chat, recent conversations, Tasks, Skills, Context and Settings. Top bar: primary model selector and inspector toggle. Content region shows the current page. Pages are created once and kept, so their state survives navigation |
 | Routes | `Views/ChatView`, `TasksView`, `SkillsView`, `ContextView`, `SettingsView` | `ShellRoute` maps each route to one page view model and one view through window data templates. Tasks, Skills, Context and Settings show fake empty states |
-| Conversation region and composer | `ChatView`, `ChatPageViewModel`, `ComposerViewModel` | Heading for the selected conversation and a message placeholder. The composer has a draft box, Skills and Attach slots, a coding-agent selector independent of the primary model, and Send. Send, Skills and Attach are **disabled**, not faked. The draft belongs to its conversation: switching chats stashes it and restores the other chat's draft. The composer gets focus at `interactive` |
+| Conversation region and composer | `ChatView`, `ChatPageViewModel`, `ComposerViewModel` | Heading for the selected conversation and a message placeholder. The composer has a draft box, Skills and Attach slots, a coding-agent selector independent of the primary model, and Send. Send, Skills and Attach are **disabled**, not faked. The draft belongs to its conversation: switching chats stashes it and restores the other chat's draft. Text typed before any conversation is selected stays with the first one selected. A reload leaves the composer untouched. The composer gets focus at `interactive` (or the fallback) unless the user already focused something else |
 | Inspector | `InspectorViewModel` | Its open state and section (Chat overrides / Health) belong to the shell. Only the conversation it describes follows the selection. Health reads "Not checked yet": nothing is probed at startup |
 | Resource dictionary | `Themes/Tokens.axaml`, `Themes/Controls.axaml` | Semantic keys for geometry, spacing, typography, surfaces, foreground, border, focus and error. Light and dark variants. Views use only these keys |
-| F12 seam | `IConversationCatalog`, `ShellViewModel.AttachCatalog`, `ShellComposition.Own` / `Shutdown` | `ListRecentAsync` and `CreateAsync` mirror `IChatStore.ListChatsAsync` and `CreateChatAsync`. With `attachCatalogLater`, the shell starts with no catalog and New chat is disabled. A deferred initializer opens the store off the UI thread, registers it with `Own` and posts `AttachCatalog`, which loads the list. Shutdown cancels deferred work, then disposes owned resources in reverse order, isolating failures, within a 2 s grace. Overlapping loads apply only the newest. A chat created while a load is in flight survives an older snapshot |
-| Startup instrumentation | `Startup/StartupTimeline`, `StartupInstrumentation` | Monotonic marks measured from **OS process start**: `main-entered`, `app-initialized`, `shell-opened`, `first-frame` (first animation-frame callback on the UI thread, at the start of the first render tick), `interactive` (a background-priority dispatcher job after that frame's layout, render commit and queued input; render-thread presentation is not included), `deferred-started`, `deferred-completed`. If no frame arrives within 5 s of Opened (for example a minimized start), `interactive-fallback` is recorded and deferred work starts anyway. The JSON report holds mark names and timings only |
+| F12 seam | `IConversationCatalog`, `ShellViewModel.AttachCatalog`, `ShellComposition.Own` / `Shutdown` | `ListRecentAsync` and `CreateAsync` mirror `IChatStore.ListChatsAsync` and `CreateChatAsync`. With `attachCatalogLater`, the shell starts with no catalog and New chat is disabled. A deferred initializer opens the store off the UI thread, registers it with `Own` and posts `AttachCatalog`, which loads the list. Shutdown cancels deferred work, then disposes owned resources in reverse order, isolating every failure (including a throwing cancellation callback), within a 2 s grace. A resource owned after shutdown began is disposed at once. Overlapping loads apply only the newest. A chat created while a load is in flight survives an older snapshot |
+| Startup instrumentation | `Startup/StartupTimeline`, `StartupInstrumentation` | Monotonic marks measured from **OS process start**: `main-entered`, `app-initialized`, `shell-opened`, `first-frame` (first animation-frame callback on the UI thread, at the start of the first render tick), `interactive` (a background-priority dispatcher job after that frame's layout, render commit and queued input; render-thread presentation is not included), `deferred-started`, `deferred-completed`. If no frame arrives within 5 s of Opened (for example a minimized start), a thread-pool timer posts `interactive-fallback` and deferred work starts anyway. The measuring script counts such launches (`fallbackRuns`) and uses that mark as their interactive time. The JSON report holds mark names and timings only |
 | Deferred initialization | `Startup/DeferredStartup`, `IDeferredInitializer` | Starts only at `interactive` and moves to the thread pool before any initializer code runs. Initializers run one at a time. A failure, even one from a broken `Name`, is recorded by exception type only and the next initializer still runs. Start and dispose share one lock, and Start after disposal is a no-op. Exit cancels them and waits at most 2 s. No initializer is registered yet: the store opening and the F11 capability probes plug in here |
 | Launch switches | `StartupOptions`, `StartupReporter` | `--startup-trace <file>` writes the report at `interactive`, and `--exit-when-interactive` then closes the app, even when the write failed. An unusable path disables the trace instead of failing startup. [`tools/qualification/measure-shell-startup.ps1`](../../tools/qualification/measure-shell-startup.ps1) uses them |
-| Headless fixtures | `tests/Forum.Desktop.Tests` (74 tests) | `ShellHarness` composes the shell through the production `ShellComposition.Create`, shows it, pumps render ticks and dispatcher jobs, and drives it with keyboard input |
+| Headless fixtures | `tests/Forum.Desktop.Tests` (78 tests) | `ShellHarness` composes the shell through the production `ShellComposition.Create`, shows it, pumps render ticks and dispatcher jobs, and drives it with keyboard input |
 
 ### Translation matrix tokens
 
@@ -48,7 +48,7 @@ The [DESIGN.md](../DESIGN.md) matrix gives the geometry: button 34 / compact 28,
 | Headless focus / navigation | `NavigationTests` (16), `InspectorTests` (3), all through real key events on the headless window. `Every_interactive_shell_control_has_an_accessible_name` (with the inspector open). `Composer_has_focus_once_the_shell_is_interactive`. `Tapping_blank_list_space_does_not_leave_the_current_view` |
 | Startup instrumentation smoke | `Startup_marks_reach_interactive_in_order_and_deferred_work_starts_only_after`: exact mark order `shell-opened → first-frame → interactive → deferred-started → deferred-completed`, monotonic times, probe outcome `Completed`. Report format, process-start offset and run-once marks: `Startup_report_is_versioned_json…`, `Timeline_measures_from_process_start…`. Real launches are below |
 
-Other tests: tokens match the matrix (9 geometry keys and the radius). Every semantic brush exists in light and dark. `Shell_regions_take_their_sizes_from_the_tokens` checks rendered bounds: sidebar 188, top bar 61, inspector 249, New chat 34, and the content region gets the rest. Closing the inspector returns its width. `Views_use_no_literal_colors_or_sizes_outside_the_token_dictionary`. Six Skia-rendered frames (`CaptureTests`). Deferred failure, cancellation and disposal. `ReviewFollowUpTests` (14) covers the review fixes: deferred catalog attach with an owned store disposed at shutdown, a chat created during a load, overlapping loads, per-chat drafts, action errors, the no-frame fallback, shutdown order and grace, the reporter's write and exit paths, an unusable trace path and a throwing initializer name.
+Other tests: tokens match the matrix (9 geometry keys and the radius). Every semantic brush exists in light and dark. `Shell_regions_take_their_sizes_from_the_tokens` checks rendered bounds: sidebar 188, top bar 61, inspector 249, New chat 34, and the content region gets the rest. Closing the inspector returns its width. `Views_use_no_literal_colors_or_sizes_outside_the_token_dictionary`. Six Skia-rendered frames (`CaptureTests`). Deferred failure, cancellation and disposal. `ReviewFollowUpTests` (18) covers the review fixes. Store-related: deferred catalog attach with an owned store disposed at shutdown, a chat created during a load, overlapping loads. Drafts: per-chat drafts, early-typed text, reloads while typing. Errors: action errors. Startup and exit: the no-frame fallback (frames withheld), shutdown order and grace, a throwing cancellation callback, ownership after shutdown, the reporter's write and exit paths, an unusable trace path and a throwing initializer name.
 
 ## Security
 
@@ -63,17 +63,17 @@ Other tests: tokens match the matrix (9 geometry keys and the radius). Every sem
 
 ## Performance
 
-`measure-shell-startup.ps1 -Runs 10` on the environment above, Release build of the reviewed code, after an already-warmed run of the test suite: [`f08-startup-warm.json`](evidence/f08/f08-startup-warm.json). Times run from OS process start to each mark, in ms.
+`measure-shell-startup.ps1 -Runs 10` on the environment above, Release build of the final reviewed code, after a warmed run of the test suite: [`f08-startup-warm.json`](evidence/f08/f08-startup-warm.json). Times run from OS process start to each mark, in ms. `fallbackRuns` = 0.
 
 | Mark | p50 | p95 (= max of 10) | min |
 |---|---:|---:|---:|
-| main-entered | 48 | 255 | 47 |
-| app-initialized | 642 | 3076 | 617 |
-| shell-opened | 924 | 3467 | 900 |
-| first-frame | 943 | 3486 | 917 |
-| **interactive** | **1117** | **3685** | **1094** |
+| main-entered | 47 | 61 | 46 |
+| app-initialized | 624 | 693 | 614 |
+| shell-opened | 900 | 968 | 883 |
+| first-frame | 919 | 987 | 901 |
+| **interactive** | **1084** | **1152** | **1061** |
 
-The 3685 ms outlier is run 1, the first launch after a fresh build. Runs 2–10 stay within 1094–1177 ms. An earlier measurement of the pre-review code gave interactive p50 1140 ms, with 4380 ms on run 1. Most of the time sits between `main-entered` and `app-initialized`: Avalonia platform and Fluent theme initialization, plus JIT. ReadyToRun and trimming have not been tried. The [PERFORMANCE.md](../PERFORMANCE.md) gate (p95 ≤ 2 s over **30 true cold launches** on rebooted or clean-image machines) is **not measured**. These are warm launches on a development machine. The same script is the measuring step for that run.
+Earlier measurements of the same shell put the first launch after a fresh build at 3685 ms and 4380 ms, with later runs at 1094–1219 ms. This series had no such outlier. Most of the time sits between `main-entered` and `app-initialized`: Avalonia platform and Fluent theme initialization, plus JIT. ReadyToRun and trimming have not been tried. The [PERFORMANCE.md](../PERFORMANCE.md) gate (p95 ≤ 2 s over **30 true cold launches** on rebooted or clean-image machines) is **not measured**. These are warm launches on a development machine. The same script is the measuring step for that run.
 
 ## Captured frames
 
@@ -90,33 +90,46 @@ Headless Skia frames at 1280 × 800, scale 1, light theme, synthetic content: [c
 
 ## Review
 
-An independent Claude reviewer read `c3aa2ae..a09b347` (Codex is unavailable). It found no blockers and four should-fix items, all fixed in the review commit:
-- a store-backed catalog had nowhere to plug in without opening the store before first paint, and there was no ordered disposal at exit;
+Independent Claude reviewers ran two passes (Codex is unavailable).
+
+**First pass** (`a09b347`): no blockers. Four should-fix items were fixed in `a93843a`:
+- a store-backed catalog had nowhere to plug in without opening the store before first paint, and exit had no ordered disposal;
 - a list reload in flight could drop a just-created chat;
 - the composer draft was shared by every chat;
-- the `App` startup wiring was untested.
+- the startup trace and exit paths lived untested inside `App`. They now sit in `StartupReporter` and `ShellComposition.Shutdown`, which are tested.
 
-Its nits were fixed too:
+Nits fixed in the same commit:
 - the mark wording now says what is measured;
-- a fallback runs when no frame arrives;
-- the composer gets initial focus;
+- deferred work is released when no frame arrives, and the composer gets initial focus;
 - a tap on blank list space no longer navigates;
-- load and action errors are separate, and the list is trimmed after New chat;
-- `DeferredStartup` start/dispose race and throwing names are handled;
+- load and action errors are separate, and New chat trims the list;
+- the `DeferredStartup` races and throwing names are handled;
 - a bad trace path no longer fails startup;
-- the inspector is now in the accessible-name check, and the shortcut test checks the draft.
+- the test gaps are closed.
 
-A second pass reviews the fix commit.
+**Second pass** (`a93843a`): no blockers. Four should-fix items were fixed in the following commit:
+- text typed before a conversation was selected was cleared;
+- a throwing cancellation callback skipped resource disposal;
+- a resource owned after shutdown leaked;
+- the measuring script silently dropped fallback launches.
+
+Nits fixed in the same commit:
+- a reload no longer blanks the composer while the user types;
+- the fallback test now withholds frames and asserts the fallback mark. The earlier version had passed through a normal frame, and the fallback timer moved off `DispatcherTimer`, which headless never fires;
+- focus is taken only when nothing is focused;
+- in-flight bookkeeping is capped, and the cancelled-newer-load behavior is documented.
+
+**Remaining limitation:** `App.OnFrameworkInitializationCompleted` itself (classic desktop lifetime, Exit subscription) runs only in real launches. The measuring script exercises it on every run, but no unit test does.
 
 ## Commands and results
 
-Tested code: the review fix commit on PR #38 (base `c3aa2ae`; first candidate `a09b347`). Head and CI run: see the PR.
+Tested code: the final review fix commit on PR #38 (base `c3aa2ae`; candidates `a09b347`, `a93843a`). Head and CI run: see the PR.
 
 ```powershell
 dotnet restore Forum.slnx --locked-mode -p:ContinuousIntegrationBuild=true   # ok
 dotnet format Forum.slnx --verify-no-changes                                 # ok
 dotnet build Forum.slnx -c Release --no-restore --no-incremental -p:ContinuousIntegrationBuild=true   # 0 warnings, 0 errors
-dotnet test --solution Forum.slnx -c Release --no-build                      # 537 total, 532 passed, 0 failed, 5 skipped (pre-existing live-endpoint and fixture-writer tests)
-dotnet test --project tests/Forum.Desktop.Tests -c Release --no-build        # 74 passed (repeated 4 times, no failures)
+dotnet test --solution Forum.slnx -c Release --no-build                      # 541 total, 536 passed, 0 failed, 5 skipped (pre-existing live-endpoint and fixture-writer tests)
+dotnet test --project tests/Forum.Desktop.Tests -c Release --no-build        # 78 passed (repeated 4 times, no failures)
 pwsh tools/qualification/measure-shell-startup.ps1 -Runs 10 -Output docs/qualification/evidence/f08/f08-startup-warm.json
 ```

@@ -32,6 +32,7 @@ internal sealed class ShellViewModel : ObservableObject
     private string? _actionError;
     private int _loadGeneration;
     private bool _loading;
+    private bool _applyingLoad;
 
     public ShellViewModel(IConversationCatalog? catalog = null)
     {
@@ -102,6 +103,14 @@ internal sealed class ShellViewModel : ObservableObject
         get => _selectedConversation;
         set
         {
+            // While a reload rebuilds the list, the ListBox pushes null back through its two-way binding when
+            // the items are cleared. Ignore it: the reload restores the selection itself, and swapping the
+            // draft out and back would reset the composer's caret and undo state under the user's typing.
+            if (_applyingLoad && value is null)
+            {
+                return;
+            }
+
             if (Select(value) && value is not null)
             {
                 Navigate(ShellRoute.Chat);
@@ -177,7 +186,8 @@ internal sealed class ShellViewModel : ObservableObject
     /// Loads the recent conversation list. Keeps the current selection when it is still listed, otherwise
     /// selects the most recent conversation. Only the newest of overlapping loads is applied, and a chat created
     /// while a load was in flight is kept even when the load's snapshot predates it. A failure leaves the shell
-    /// usable and sets <see cref="LoadError"/>. Does nothing before a catalog is attached.
+    /// usable and sets <see cref="LoadError"/>. Does nothing before a catalog is attached. A newer load that is
+    /// cancelled also discards older in-flight results; the list then stays as it was until the next load.
     /// </summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -230,10 +240,18 @@ internal sealed class ShellViewModel : ObservableObject
             .ToList();
         FinishLoad(generation);
 
-        Conversations.Clear();
-        foreach (var item in items)
+        _applyingLoad = true;
+        try
         {
-            Conversations.Add(item);
+            Conversations.Clear();
+            foreach (var item in items)
+            {
+                Conversations.Add(item);
+            }
+        }
+        finally
+        {
+            _applyingLoad = false;
         }
 
         var keep = selectedId is { } id ? Conversations.FirstOrDefault(c => c.Id == id) : null;
@@ -271,7 +289,7 @@ internal sealed class ShellViewModel : ObservableObject
 
         ActionError = null;
         var item = new ConversationItemViewModel(chat);
-        if (_loading)
+        if (_loading && _createdDuringLoad.Count < RecentLimit)
         {
             _createdDuringLoad.Add(item);
         }
@@ -316,7 +334,19 @@ internal sealed class ShellViewModel : ObservableObject
         }
 
         SetProperty(ref _selectedConversation, value, nameof(SelectedConversation));
-        Composer.Draft = value is not null && _drafts.TryGetValue(value.Id, out var draft) ? draft : string.Empty;
+        if (previous is null && value is not null && Composer.Draft.Length > 0)
+        {
+            // Nothing was selected before: text typed while the list was still loading (or empty) stays in
+            // the composer and now belongs to the incoming conversation.
+        }
+        else if (value is not null && _drafts.TryGetValue(value.Id, out var draft))
+        {
+            Composer.Draft = draft;
+        }
+        else
+        {
+            Composer.Draft = string.Empty;
+        }
         Chat.Conversation = value;
         Inspector.Conversation = value;
         return true;

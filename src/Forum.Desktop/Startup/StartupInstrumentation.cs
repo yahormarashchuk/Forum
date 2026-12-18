@@ -20,13 +20,15 @@ internal static class StartupInstrumentation
     /// the UI thread right after <see cref="StartupMarks.Interactive"/> is recorded and deferred work started.
     /// If no frame arrives within <paramref name="frameFallback"/> of Opened, <see cref="StartupMarks.InteractiveFallback"/>
     /// is recorded instead and deferred work starts all the same, so storage and probes never wait forever.
+    /// <paramref name="requestFrame"/> replaces <see cref="TopLevel.RequestAnimationFrame"/> in tests.
     /// </summary>
     public static void Attach(
         Window window,
         StartupTimeline timeline,
         DeferredStartup deferred,
         Action? onInteractive = null,
-        TimeSpan? frameFallback = null)
+        TimeSpan? frameFallback = null,
+        Action<Window, Action<TimeSpan>>? requestFrame = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(timeline);
@@ -52,8 +54,13 @@ internal static class StartupInstrumentation
         {
             window.Opened -= OnOpened;
             timeline.Mark(StartupMarks.ShellOpened);
-            fallback = DispatcherTimer.RunOnce(() => Release(StartupMarks.InteractiveFallback), frameFallback ?? DefaultFrameFallback);
-            window.RequestAnimationFrame(_ =>
+            // A thread-pool timer that posts to the UI thread: it does not depend on the dispatcher's own timers.
+            fallback = TimeProvider.System.CreateTimer(
+                _ => Dispatcher.UIThread.Post(() => Release(StartupMarks.InteractiveFallback)),
+                null,
+                frameFallback ?? DefaultFrameFallback,
+                Timeout.InfiniteTimeSpan);
+            (requestFrame ?? RequestAnimationFrame)(window, _ =>
             {
                 timeline.Mark(StartupMarks.FirstFrame);
                 Dispatcher.UIThread.Post(() => Release(StartupMarks.Interactive), DispatcherPriority.Background);
@@ -62,4 +69,6 @@ internal static class StartupInstrumentation
 
         window.Opened += OnOpened;
     }
+
+    private static void RequestAnimationFrame(Window window, Action<TimeSpan> callback) => window.RequestAnimationFrame(callback);
 }

@@ -7,6 +7,7 @@ internal sealed class ShellComposition
 {
     private readonly List<IAsyncDisposable> _resources = [];
     private readonly Lock _gate = new();
+    private bool _shutDown;
 
     private ShellComposition(MainWindow window, ShellViewModel shell, DeferredStartup deferred)
     {
@@ -52,7 +53,12 @@ internal sealed class ShellComposition
             composition.Deferred,
             () =>
             {
-                window.FocusComposer();
+                // Give the composer focus only if the user has not already put it somewhere else.
+                if (window.FocusManager?.GetFocusedElement() is null)
+                {
+                    window.FocusComposer();
+                }
+
                 onInteractive?.Invoke();
             });
 
@@ -61,14 +67,24 @@ internal sealed class ShellComposition
         return composition;
     }
 
-    /// <summary>Registers a resource (such as an opened store) to dispose on shutdown, after deferred work stops. Thread-safe.</summary>
+    /// <summary>
+    /// Registers a resource (such as an opened store) to dispose on shutdown, after deferred work stops.
+    /// Thread-safe. A resource registered after shutdown began (an initializer that outlived the grace
+    /// period) is disposed right away instead of being leaked.
+    /// </summary>
     public void Own(IAsyncDisposable resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
         lock (_gate)
         {
-            _resources.Add(resource);
+            if (!_shutDown)
+            {
+                _resources.Add(resource);
+                return;
+            }
         }
+
+        _ = DisposeQuietlyAsync(resource);
     }
 
     /// <summary>
@@ -79,37 +95,37 @@ internal sealed class ShellComposition
     public bool Shutdown(TimeSpan grace)
     {
         var shutdown = Task.Run(ShutdownAsync);
-        try
-        {
-            return shutdown.Wait(grace);
-        }
-        catch (AggregateException)
-        {
-            return true; // Finished, with a failure already isolated per resource; nothing left to wait for.
-        }
+        return shutdown.Wait(grace); // Every disposal is isolated, so the task itself never faults.
     }
 
     private async Task ShutdownAsync()
     {
-        await Deferred.DisposeAsync().ConfigureAwait(false);
         IAsyncDisposable[] resources;
         lock (_gate)
         {
+            _shutDown = true;
             resources = [.. _resources];
             _resources.Clear();
         }
 
+        // Deferred work stops first, so no initializer still uses a resource being disposed.
+        await DisposeQuietlyAsync(Deferred).ConfigureAwait(false);
         for (var i = resources.Length - 1; i >= 0; i--)
         {
-            try
-            {
-                await resources[i].DisposeAsync().ConfigureAwait(false);
-            }
+            await DisposeQuietlyAsync(resources[i]).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task DisposeQuietlyAsync(IAsyncDisposable resource)
+    {
+        try
+        {
+            await resource.DisposeAsync().ConfigureAwait(false);
+        }
 #pragma warning disable CA1031 // One failing disposal must not prevent releasing the rest at exit.
-            catch (Exception)
+        catch (Exception)
 #pragma warning restore CA1031
-            {
-            }
+        {
         }
     }
 }

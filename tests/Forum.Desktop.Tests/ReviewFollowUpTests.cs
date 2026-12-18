@@ -73,6 +73,48 @@ public sealed class ReviewFollowUpTests
     }
 
     [AvaloniaFact]
+    public void Text_typed_before_the_catalog_arrives_stays_with_the_first_conversation()
+    {
+        var composition = ShellComposition.Create(new StartupTimeline(TimeProvider.System, TimeSpan.Zero), attachCatalogLater: true);
+        composition.Window.Show();
+        ShellHarness.Pump();
+        Assert.Equal(MainWindow.ComposerInputId, (composition.Window.FocusManager?.GetFocusedElement() as Control)?.GetValue(Avalonia.Automation.AutomationProperties.AutomationIdProperty));
+        composition.Window.KeyTextInput("typed early");
+        ShellHarness.Pump();
+
+        composition.Shell.AttachCatalog(FakeConversationCatalog.WithSyntheticChats()).GetAwaiter().GetResult();
+        ShellHarness.Pump();
+
+        Assert.NotNull(composition.Shell.SelectedConversation);
+        Assert.Equal("typed early", composition.Shell.Composer.Draft);
+        composition.Shell.SelectedConversation = composition.Shell.Conversations[1];
+        composition.Shell.SelectedConversation = composition.Shell.Conversations[0];
+        Assert.Equal("typed early", composition.Shell.Composer.Draft);
+    }
+
+    [AvaloniaFact]
+    public void A_reload_while_typing_leaves_the_composer_untouched()
+    {
+        var harness = ShellHarness.Open();
+        harness.Window.KeyTextInput("half a sentence");
+        ShellHarness.Pump();
+        var changes = new List<string>();
+        harness.Shell.Composer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ComposerViewModel.Draft))
+            {
+                changes.Add(harness.Shell.Composer.Draft);
+            }
+        };
+
+        harness.Shell.LoadAsync().GetAwaiter().GetResult();
+        ShellHarness.Pump();
+
+        Assert.Empty(changes);
+        Assert.Equal("half a sentence", harness.Shell.Composer.Draft);
+    }
+
+    [AvaloniaFact]
     public void Only_the_newest_of_overlapping_loads_is_applied()
     {
         var catalog = new SequencedCatalog();
@@ -154,9 +196,10 @@ public sealed class ReviewFollowUpTests
         var deferred = new DeferredStartup([], timeline);
         var window = new Window();
         var interactive = 0;
-        StartupInstrumentation.Attach(window, timeline, deferred, () => interactive++, TimeSpan.FromMilliseconds(30));
+        Action<TimeSpan>? frame = null;
+        StartupInstrumentation.Attach(window, timeline, deferred, () => interactive++, TimeSpan.FromMilliseconds(30), (_, callback) => frame = callback);
 
-        window.Show(); // No render tick is forced, so no animation frame runs.
+        window.Show(); // The frame request is captured and withheld, as when a window never renders.
         var deadline = DateTime.UtcNow + Patience;
         while (!deferred.Started && DateTime.UtcNow < deadline)
         {
@@ -167,12 +210,15 @@ public sealed class ReviewFollowUpTests
         Assert.True(deferred.Started);
         Assert.Equal(1, interactive);
         var marks = timeline.Snapshot().Select(m => m.Name).ToList();
-        Assert.True(marks.Contains(StartupMarks.InteractiveFallback) || marks.Contains(StartupMarks.Interactive), string.Join(", ", marks));
+        Assert.Contains(StartupMarks.InteractiveFallback, marks);
+        Assert.DoesNotContain(StartupMarks.FirstFrame, marks);
 
-        // Whichever path released first, the other cannot release again.
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        // A frame that arrives late cannot release a second time.
+        Assert.NotNull(frame);
+        frame(TimeSpan.Zero);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(1, interactive);
+        Assert.Null(timeline.Elapsed(StartupMarks.Interactive));
         window.Close();
     }
 
@@ -188,6 +234,40 @@ public sealed class ReviewFollowUpTests
         Assert.True(await Task.Run(() => composition.Shutdown(Patience), TestContext.Current.CancellationToken));
 
         Assert.Equal(["last", "failing", "first"], order);
+    }
+
+    [AvaloniaFact]
+    public async Task A_failing_cancellation_callback_does_not_skip_resource_disposal()
+    {
+        var registered = new ManualResetEventSlim();
+        var throwsOnCancel = new DelegateInitializer("throws-on-cancel", async cancellationToken =>
+        {
+            cancellationToken.Register(() => throw new InvalidOperationException("callback failed"));
+            registered.Set();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        });
+        var store = new TrackingResource("store");
+        var composition = CreateDetached([throwsOnCancel]);
+        composition.Own(store);
+        composition.Deferred.Start();
+        Assert.True(registered.Wait(Patience, TestContext.Current.CancellationToken));
+
+        Assert.True(await Task.Run(() => composition.Shutdown(Patience), TestContext.Current.CancellationToken));
+
+        Assert.True(store.Disposed);
+        registered.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task A_resource_owned_after_shutdown_is_disposed_at_once()
+    {
+        var composition = CreateDetached([]);
+        Assert.True(await Task.Run(() => composition.Shutdown(Patience), TestContext.Current.CancellationToken));
+        var late = new TrackingResource("late");
+
+        composition.Own(late);
+
+        Assert.True(late.Disposed);
     }
 
     [AvaloniaFact]

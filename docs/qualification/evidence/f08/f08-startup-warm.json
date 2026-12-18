@@ -4,178 +4,199 @@
     "executable":  "Forum.Desktop.exe",
     "os":  "Microsoft Windows NT 10.0.22000.0",
     "processorCount":  16,
+    "fallbackRuns":  0,
     "runs":  [
                  {
                      "run":  1,
                      "exitCode":  0,
-                     "launchToExitMs":  3954.2,
+                     "launchToExitMs":  1335.6,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1102.785,
                      "marks":  {
-                                   "main-entered":  255.043,
-                                   "app-initialized":  3076.398,
-                                   "shell-opened":  3467.335,
-                                   "first-frame":  3485.768,
-                                   "interactive":  3684.694,
-                                   "deferred-started":  3684.85,
-                                   "deferred-completed":  3686.094
+                                   "main-entered":  61.083,
+                                   "app-initialized":  643.821,
+                                   "shell-opened":  915.588,
+                                   "first-frame":  933.447,
+                                   "interactive":  1102.785,
+                                   "deferred-started":  1102.933,
+                                   "deferred-completed":  1104.101
                                }
                  },
                  {
                      "run":  2,
                      "exitCode":  0,
-                     "launchToExitMs":  1294.3,
+                     "launchToExitMs":  1237.9,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1088.927,
                      "marks":  {
-                                   "main-entered":  57.637,
-                                   "app-initialized":  655.805,
-                                   "shell-opened":  972.061,
-                                   "first-frame":  991.347,
-                                   "interactive":  1176.518,
-                                   "deferred-started":  1176.683,
-                                   "deferred-completed":  1178.199
+                                   "main-entered":  47.989,
+                                   "app-initialized":  624.488,
+                                   "shell-opened":  899.825,
+                                   "first-frame":  918.674,
+                                   "interactive":  1088.927,
+                                   "deferred-started":  1089.087,
+                                   "deferred-completed":  1090.312
                                }
                  },
                  {
                      "run":  3,
                      "exitCode":  0,
-                     "launchToExitMs":  1309,
+                     "launchToExitMs":  1203.4,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1071.867,
                      "marks":  {
-                                   "main-entered":  57.885,
-                                   "app-initialized":  673.128,
-                                   "shell-opened":  991.245,
-                                   "first-frame":  1008.928,
-                                   "interactive":  1170.282,
-                                   "deferred-started":  1170.431,
-                                   "deferred-completed":  1171.602
+                                   "main-entered":  46.581,
+                                   "app-initialized":  615.951,
+                                   "shell-opened":  883.206,
+                                   "first-frame":  900.902,
+                                   "interactive":  1071.867,
+                                   "deferred-started":  1072.036,
+                                   "deferred-completed":  1073.32
                                }
                  },
                  {
                      "run":  4,
                      "exitCode":  0,
-                     "launchToExitMs":  1300.1,
+                     "launchToExitMs":  1217.6,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1085.07,
                      "marks":  {
-                                   "main-entered":  56.276,
-                                   "app-initialized":  670.971,
-                                   "shell-opened":  966.954,
-                                   "first-frame":  983.972,
-                                   "interactive":  1153.886,
-                                   "deferred-started":  1154.041,
-                                   "deferred-completed":  1155.248
+                                   "main-entered":  46.68,
+                                   "app-initialized":  624.112,
+                                   "shell-opened":  903.328,
+                                   "first-frame":  921.16,
+                                   "interactive":  1085.07,
+                                   "deferred-started":  1085.227,
+                                   "deferred-completed":  1086.436
                                }
                  },
                  {
                      "run":  5,
                      "exitCode":  0,
-                     "launchToExitMs":  1225.2,
+                     "launchToExitMs":  1278.9,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1152.445,
                      "marks":  {
-                                   "main-entered":  47.55,
-                                   "app-initialized":  633.562,
-                                   "shell-opened":  913.395,
-                                   "first-frame":  934.065,
-                                   "interactive":  1106.623,
-                                   "deferred-started":  1106.867,
-                                   "deferred-completed":  1108.369
+                                   "main-entered":  45.893,
+                                   "app-initialized":  692.995,
+                                   "shell-opened":  968.406,
+                                   "first-frame":  986.564,
+                                   "interactive":  1152.445,
+                                   "deferred-started":  1152.604,
+                                   "deferred-completed":  1153.767
                                }
                  },
                  {
                      "run":  6,
                      "exitCode":  0,
-                     "launchToExitMs":  1249.5,
+                     "launchToExitMs":  1226.3,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1092.206,
                      "marks":  {
-                                   "main-entered":  47.533,
-                                   "app-initialized":  642.036,
-                                   "shell-opened":  935.336,
-                                   "first-frame":  953.158,
-                                   "interactive":  1117.361,
-                                   "deferred-started":  1117.516,
-                                   "deferred-completed":  1118.695
+                                   "main-entered":  48.783,
+                                   "app-initialized":  648.406,
+                                   "shell-opened":  916.967,
+                                   "first-frame":  934.979,
+                                   "interactive":  1092.206,
+                                   "deferred-started":  1092.354,
+                                   "deferred-completed":  1093.498
                                }
                  },
                  {
                      "run":  7,
                      "exitCode":  0,
-                     "launchToExitMs":  1226.7,
+                     "launchToExitMs":  1197.2,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1064.43,
                      "marks":  {
-                                   "main-entered":  47.108,
-                                   "app-initialized":  639.601,
-                                   "shell-opened":  917.508,
-                                   "first-frame":  934.841,
-                                   "interactive":  1094.136,
-                                   "deferred-started":  1094.321,
-                                   "deferred-completed":  1095.497
+                                   "main-entered":  47.377,
+                                   "app-initialized":  614.36,
+                                   "shell-opened":  889.379,
+                                   "first-frame":  906.99,
+                                   "interactive":  1064.43,
+                                   "deferred-started":  1064.596,
+                                   "deferred-completed":  1065.712
                                }
                  },
                  {
                      "run":  8,
                      "exitCode":  0,
-                     "launchToExitMs":  1258.1,
+                     "launchToExitMs":  1211.9,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1083.556,
                      "marks":  {
-                                   "main-entered":  47.332,
-                                   "app-initialized":  617.041,
-                                   "shell-opened":  899.754,
-                                   "first-frame":  917.443,
-                                   "interactive":  1096.893,
-                                   "deferred-started":  1097.127,
-                                   "deferred-completed":  1098.858
+                                   "main-entered":  45.833,
+                                   "app-initialized":  640.167,
+                                   "shell-opened":  902.332,
+                                   "first-frame":  920.026,
+                                   "interactive":  1083.556,
+                                   "deferred-started":  1083.711,
+                                   "deferred-completed":  1084.872
                                }
                  },
                  {
                      "run":  9,
                      "exitCode":  0,
-                     "launchToExitMs":  1244.1,
+                     "launchToExitMs":  1173,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1060.859,
                      "marks":  {
-                                   "main-entered":  50.366,
-                                   "app-initialized":  643.794,
-                                   "shell-opened":  920.467,
-                                   "first-frame":  937.642,
-                                   "interactive":  1104.407,
-                                   "deferred-started":  1104.61,
-                                   "deferred-completed":  1105.855
+                                   "main-entered":  45.89,
+                                   "app-initialized":  617.166,
+                                   "shell-opened":  883.03,
+                                   "first-frame":  901.924,
+                                   "interactive":  1060.859,
+                                   "deferred-started":  1061.029,
+                                   "deferred-completed":  1062.299
                                }
                  },
                  {
                      "run":  10,
                      "exitCode":  0,
-                     "launchToExitMs":  1243.7,
+                     "launchToExitMs":  1212.7,
+                     "releasedBy":  "interactive",
+                     "interactiveMs":  1079.234,
                      "marks":  {
-                                   "main-entered":  47.64,
-                                   "app-initialized":  635.955,
-                                   "shell-opened":  924.121,
-                                   "first-frame":  942.942,
-                                   "interactive":  1124.748,
-                                   "deferred-started":  1124.903,
-                                   "deferred-completed":  1126.163
+                                   "main-entered":  46.861,
+                                   "app-initialized":  620.32,
+                                   "shell-opened":  890.07,
+                                   "first-frame":  907.653,
+                                   "interactive":  1079.234,
+                                   "deferred-started":  1079.377,
+                                   "deferred-completed":  1080.556
                                }
                  }
              ],
     "summary":  {
                     "main-entered":  {
-                                         "p50":  47.64,
-                                         "p95":  255.043,
-                                         "min":  47.108,
-                                         "max":  255.043
+                                         "p50":  46.68,
+                                         "p95":  61.083,
+                                         "min":  45.833,
+                                         "max":  61.083
                                      },
                     "app-initialized":  {
-                                            "p50":  642.036,
-                                            "p95":  3076.398,
-                                            "min":  617.041,
-                                            "max":  3076.398
+                                            "p50":  624.112,
+                                            "p95":  692.995,
+                                            "min":  614.36,
+                                            "max":  692.995
                                         },
                     "shell-opened":  {
-                                         "p50":  924.121,
-                                         "p95":  3467.335,
-                                         "min":  899.754,
-                                         "max":  3467.335
+                                         "p50":  899.825,
+                                         "p95":  968.406,
+                                         "min":  883.03,
+                                         "max":  968.406
                                      },
                     "first-frame":  {
-                                        "p50":  942.942,
-                                        "p95":  3485.768,
-                                        "min":  917.443,
-                                        "max":  3485.768
+                                        "p50":  918.674,
+                                        "p95":  986.564,
+                                        "min":  900.902,
+                                        "max":  986.564
                                     },
                     "interactive":  {
-                                        "p50":  1117.361,
-                                        "p95":  3684.694,
-                                        "min":  1094.136,
-                                        "max":  3684.694
+                                        "p50":  1083.556,
+                                        "p95":  1152.445,
+                                        "min":  1060.859,
+                                        "max":  1152.445
                                     }
                 }
 }
