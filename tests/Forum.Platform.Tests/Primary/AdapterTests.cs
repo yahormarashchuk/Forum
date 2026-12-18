@@ -128,10 +128,17 @@ public sealed class AdapterTests
             Assert.True(failure.RequestSent);
         }
 
-        await using var trickle = new SyntheticPrimaryServer(_ => Kit.Stream(transport, [.. Enumerable.Repeat("x", 40)]).Fragment(40, TimeSpan.FromMilliseconds(100)));
-        using var total = Kit.Client(transport, trickle, deadlines: new PrimaryDeadlines(TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(700), TimeSpan.FromMilliseconds(700), TimeSpan.FromMilliseconds(800)));
+        // A part every 100 ms keeps the stream flowing. Headers arrive 400 ms into the 1 s budget, so every read's own
+        // idle deadline lies at least that far past the total deadline: only the total deadline can end this stream,
+        // however late a loaded runner delivers a part.
+        var flowing = Kit.Stream(transport, [.. Enumerable.Repeat("x", 40)]).Fragment(40, TimeSpan.FromMilliseconds(100));
+        flowing.HeaderDelay = TimeSpan.FromMilliseconds(400);
+        await using var trickle = new SyntheticPrimaryServer(_ => flowing);
+        var second = TimeSpan.FromSeconds(1);
+        using var total = Kit.Client(transport, trickle, deadlines: new PrimaryDeadlines(second, second, second, second));
         var timeout = await Assert.ThrowsAsync<PrimaryEndpointException>(() => Kit.Drain(total.GetStreamingResponseAsync(Kit.Ask(), cancellationToken: Token)));
         Assert.Equal(PrimaryErrorCodes.TotalTimeout, timeout.Code);
+        Assert.True(timeout.RequestSent);
     }
 
     [Theory]
