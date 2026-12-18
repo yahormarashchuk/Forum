@@ -1,155 +1,268 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Net.Sockets;
-using System.Runtime.CompilerServices;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using Forum.Core.Primary;
 using Microsoft.Extensions.AI;
 
 namespace Forum.Platform.Primary;
 
 /// <summary>
-/// Minimal keyless adapter for the Ollama native chat API (docs/LLM-INTEGRATION.md "Ollama native"), used by the
-/// F04 slice. Non-streaming only; F11 owns streaming, capability probing and the profile registry.
-/// The endpoint comes from configuration, never from a model. Plain HTTP is accepted only for loopback.
+/// Ollama native adapter (docs/LLM-INTEGRATION.md "Ollama native"): /api/chat with a stream of JSON objects ending in
+/// <c>"done": true</c>, optional counters and <c>format</c> for structured values. Options map natively (num_ctx,
+/// num_predict, think). The model's thinking text is dropped at ingress.
 /// </summary>
-public sealed class OllamaChatClient : IChatClient
+public sealed class OllamaChatClient : PrimaryChatClient
 {
-    private readonly HttpClient _http;
-    private readonly Uri _chat;
-    private readonly string _model;
-    private readonly bool? _think;
-    private readonly int? _contextTokens;
+    private readonly bool _sendContext;
+    private readonly bool? _legacyThink;
 
-    /// <param name="endpoint">Configured endpoint origin: https, or http on a loopback IP literal (not a host name).</param>
-    /// <param name="model">Model name served by the endpoint.</param>
-    /// <param name="think">Ollama reasoning switch; false keeps reasoning text out of the answer.</param>
-    /// <param name="contextTokens">Context window to request (Ollama num_ctx). Ollama silently truncates prompts beyond it.</param>
-    /// <param name="timeout">Whole-request timeout; defaults to 10 minutes.</param>
-    /// <param name="handler">Test seam. When omitted the client owns a handler that never follows redirects.</param>
-    public OllamaChatClient(Uri endpoint, string model, bool? think = false, int? contextTokens = null, TimeSpan? timeout = null, HttpMessageHandler? handler = null)
+    /// <param name="profile">A frozen <see cref="PrimaryTransport.OllamaNative"/> profile.</param>
+    /// <param name="secret">The value of the profile's auth header, read from the vault; null without auth.</param>
+    /// <param name="telemetry">Receives timing and outcome records (no content).</param>
+    /// <param name="handler">Test seam; must not follow redirects.</param>
+    public OllamaChatClient(FrozenProfile profile, string? secret = null, IPrimaryTelemetry? telemetry = null, HttpMessageHandler? handler = null)
+        : base(Require(profile), secret, telemetry, handler)
     {
-        ArgumentNullException.ThrowIfNull(endpoint);
-        ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        if (!endpoint.IsAbsoluteUri || !(endpoint.Scheme == Uri.UriSchemeHttps || (endpoint.Scheme == Uri.UriSchemeHttp && IsLoopbackLiteral(endpoint))))
-        {
-            throw new ArgumentException("The primary endpoint must be https, or http on a loopback IP address.", nameof(endpoint));
-        }
-
-        if (handler is SocketsHttpHandler { AllowAutoRedirect: true } or HttpClientHandler { AllowAutoRedirect: true })
-        {
-            throw new ArgumentException("The handler must not follow redirects.", nameof(handler));
-        }
-
-        // Redirects would re-send the private prompt elsewhere; the owned handler never follows them.
-        _http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false }, disposeHandler: true) { Timeout = timeout ?? TimeSpan.FromMinutes(10) };
-        _chat = new Uri(endpoint, "api/chat");
-        _model = model;
-        _think = think;
-        _contextTokens = contextTokens is null or > 0 ? contextTokens : throw new ArgumentOutOfRangeException(nameof(contextTokens));
-        Metadata = new ChatClientMetadata("ollama", endpoint, model);
+        _sendContext = true;
+        _legacyThink = false;
     }
 
-    public ChatClientMetadata Metadata { get; }
-
-    public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    /// <summary>The F04 keyless form: https, or http on a loopback IP literal.</summary>
+    /// <param name="endpoint">Configured endpoint origin.</param>
+    /// <param name="model">Model name served by the endpoint.</param>
+    /// <param name="think">Ollama reasoning switch; false keeps reasoning out of the answer, null omits it.</param>
+    /// <param name="contextTokens">Context window to request (num_ctx); omitted when null.</param>
+    /// <param name="timeout">Whole-request timeout; defaults to 10 minutes.</param>
+    /// <param name="handler">Test seam; must not follow redirects.</param>
+    public OllamaChatClient(Uri endpoint, string model, bool? think = false, int? contextTokens = null, TimeSpan? timeout = null, HttpMessageHandler? handler = null)
+        : base(Legacy(endpoint, model, contextTokens, timeout), null, null, handler)
     {
-        ArgumentNullException.ThrowIfNull(messages);
-        var body = new JsonObject
+        _sendContext = contextTokens is not null;
+        _legacyThink = think;
+    }
+
+    public override string AdapterVersion => "ollama-native/1";
+
+    private protected override string ProviderName => "ollama";
+
+    private protected override string StreamMediaType => "application/x-ndjson";
+
+    public override async Task<string?> ServerVersionAsync(CancellationToken cancellationToken = default)
+    {
+        await using var exchange = await GetAsync("api/version", PrimaryCallKind.ServerVersion, cancellationToken).ConfigureAwait(false);
+        var body = Wire.Object(await exchange.ReadAllAsync(64 * 1024).ConfigureAwait(false));
+        exchange.Complete("COMPLETED", 0, 0);
+        return Wire.String(body, "version") is { Length: > 0 and <= 64 } version ? version : null;
+    }
+
+    private protected override JsonObject BuildRequest(IReadOnlyList<ChatMessage> messages, ChatOptions? options, bool stream)
+    {
+        var request = new JsonObject
         {
-            ["model"] = options?.ModelId ?? _model,
-            ["messages"] = new JsonArray([.. messages.Select(m => (JsonNode)new JsonObject { ["role"] = m.Role.Value, ["content"] = m.Text })]),
-            ["stream"] = false,
+            ["model"] = Profile.Profile.Model,
+            ["messages"] = Messages(messages, options),
+            ["stream"] = stream,
         };
-        if (_think is not null)
+
+        if (options?.Reasoning?.Effort is { } effort)
         {
-            body["think"] = _think.Value;
+            request["think"] = effort == ReasoningEffort.None ? false : Effort(effort);
+        }
+        else if (_legacyThink is { } think)
+        {
+            request["think"] = think;
         }
 
         if (options?.ResponseFormat is ChatResponseFormatJson json)
         {
-            body["format"] = json.Schema is { } schema ? JsonNode.Parse(schema.GetRawText()) : "json";
+            request["format"] = Schema(json) ?? "json";
         }
 
-        var sampling = new JsonObject();
+        if (Tools(options) is { } tools)
+        {
+            request["tools"] = tools;
+        }
+
+        var native = new JsonObject();
         if (options?.Temperature is { } temperature)
         {
-            sampling["temperature"] = temperature;
+            native["temperature"] = temperature;
+        }
+
+        if (options?.TopP is { } topP)
+        {
+            native["top_p"] = topP;
         }
 
         if (options?.Seed is { } seed)
         {
-            sampling["seed"] = seed;
+            native["seed"] = seed;
         }
 
-        if (_contextTokens is { } context)
+        if (_sendContext)
         {
-            sampling["num_ctx"] = context;
+            // Ollama silently truncates prompts beyond its default window; always ask for the configured one.
+            native["num_ctx"] = Profile.Profile.ContextTokens;
         }
 
-        if (sampling.Count > 0)
+        if (options?.MaxOutputTokens is { } max)
         {
-            body["options"] = sampling;
+            native["num_predict"] = max;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, _chat) { Content = JsonContent.Create(body) };
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode != HttpStatusCode.OK)
+        if (native.Count > 0)
         {
-            throw new HttpRequestException($"Primary endpoint returned {(int)response.StatusCode}.", null, response.StatusCode);
+            request["options"] = native;
         }
 
-        // Every malformed answer surfaces as a request failure, never as an unrelated exception type.
+        return request;
+    }
+
+    private protected override ChatResponse ParseResponse(JsonObject body, out int droppedReasoning)
+    {
+        Wire.ThrowIfError(body);
+        var message = Wire.Obj(body, "message") ?? throw Wire.Malformed();
+        if (Wire.Bool(body, "done") != true)
+        {
+            throw new PrimaryEndpointException(PrimaryErrorCodes.StreamTruncated, requestSent: true);
+        }
+
+        droppedReasoning = Wire.Dropped(message, "thinking");
+        var contents = new List<AIContent>();
+        if (Wire.String(message, "content") is { Length: > 0 } raw)
+        {
+            var text = ThinkBlockFilter.Strip(raw, out var inline);
+            droppedReasoning += inline;
+            if (text.Length > 0)
+            {
+                contents.Add(new TextContent(text));
+            }
+        }
+        else if (message["content"] is null)
+        {
+            throw Wire.Malformed();
+        }
+
+        contents.AddRange(ToolCalls(message, 0));
+        return new ChatResponse(new ChatMessage(ChatRole.Assistant, contents))
+        {
+            ModelId = Wire.String(body, "model") ?? Profile.Profile.Model,
+            FinishReason = contents.Any(c => c is FunctionCallContent) ? ChatFinishReason.ToolCalls : Finish(Wire.String(body, "done_reason") ?? "stop"),
+            Usage = Usage(body),
+        };
+    }
+
+    private protected override StreamDecoder CreateDecoder() => new NdjsonDecoder(Profile.Profile.Model);
+
+    private protected override IEnumerable<string> ParseModels(JsonObject body) =>
+        (Wire.Array(body, "models") ?? throw Wire.Malformed()).Select(m => Wire.String(m as JsonObject ?? throw Wire.Malformed(), "name") ?? throw Wire.Malformed());
+
+    private static UsageDetails Usage(JsonObject body) => new() { InputTokenCount = Wire.Long(body, "prompt_eval_count"), OutputTokenCount = Wire.Long(body, "eval_count") };
+
+    private static List<FunctionCallContent> ToolCalls(JsonObject message, int already)
+    {
+        var calls = Wire.Array(message, "tool_calls") ?? [];
+        if (already + calls.Count > MaxToolCalls)
+        {
+            throw new PrimaryEndpointException("TOOL_CALLS_EXCEEDED", requestSent: true);
+        }
+
+        var result = new List<FunctionCallContent>();
+        foreach (var node in calls)
+        {
+            var call = node as JsonObject ?? throw Wire.Malformed();
+            var function = Wire.Obj(call, "function") ?? throw Wire.Malformed();
+            var arguments = function["arguments"] switch
+            {
+                null => "{}",
+                JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String => v.GetValue<string>(),
+                JsonNode n => n.ToJsonString(),
+            };
+            result.Add(ToolCall(Wire.String(call, "id") ?? "call_" + (already + result.Count), Wire.String(function, "name") ?? throw Wire.Malformed(), arguments));
+        }
+
+        return result;
+    }
+
+    private static FrozenProfile Require(FrozenProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return profile.Profile.Transport == PrimaryTransport.OllamaNative ? profile : throw new ArgumentException("The profile is not Ollama native.", nameof(profile));
+    }
+
+    private static FrozenProfile Legacy(Uri endpoint, string model, int? contextTokens, TimeSpan? timeout)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        if (contextTokens is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(contextTokens));
+        }
+
+        var total = timeout ?? TimeSpan.FromMinutes(10);
         try
         {
-            var reply = await response.Content.ReadFromJsonAsync<JsonObject>(cancellationToken).ConfigureAwait(false)
-                ?? throw new HttpRequestException("Primary endpoint returned an empty body.");
-            if (reply["done"]?.GetValue<bool>() != true || reply["message"]?["content"] is not JsonValue content)
+            var context = Math.Max(contextTokens ?? 4096, PrimaryProfileRules.MinContextTokens);
+            return FrozenProfile.Freeze(PrimaryProfile.Create("legacy", PrimaryTransport.OllamaNative, endpoint, model, context, context / 2) with
             {
-                throw new HttpRequestException("Primary endpoint returned an incomplete response.");
+                Deadlines = new PrimaryDeadlines(total < TimeSpan.FromSeconds(10) ? total : TimeSpan.FromSeconds(10), total, total, total),
+            });
+        }
+        catch (PrimaryProfileException e)
+        {
+            throw new ArgumentException("The primary endpoint must be https, or http on a loopback IP address (" + e.Code + ").", nameof(endpoint), e);
+        }
+    }
+
+    /// <summary>One JSON object per line; <c>"done": true</c> ends the stream with the counters.</summary>
+    private sealed class NdjsonDecoder(string model) : StreamDecoder
+    {
+        private int _calls;
+
+        public override void Feed(string line, List<ChatResponseUpdate> output)
+        {
+            if (Done || string.IsNullOrWhiteSpace(line))
+            {
+                return;
             }
 
-            return new ChatResponse(new ChatMessage(ChatRole.Assistant, content.GetValue<string>()))
+            var chunk = Wire.Object(line);
+            Wire.ThrowIfError(chunk);
+            var message = Wire.Obj(chunk, "message");
+            DroppedReasoning += Wire.Dropped(message, "thinking");
+            if (Wire.String(message, "content") is { Length: > 0 } text)
             {
-                ModelId = reply["model"]?.GetValue<string>() ?? _model,
-                FinishReason = reply["done_reason"]?.GetValue<string>() == "length" ? ChatFinishReason.Length : ChatFinishReason.Stop,
-                Usage = new UsageDetails
+                EmitText(text, output);
+            }
+
+            if (message is not null)
+            {
+                var calls = ToolCalls(message, _calls);
+                _calls += calls.Count;
+                if (calls.Count > 0)
                 {
-                    InputTokenCount = reply["prompt_eval_count"]?.GetValue<long>(),
-                    OutputTokenCount = reply["eval_count"]?.GetValue<long>(),
-                },
-            };
+                    output.Add(new ChatResponseUpdate(ChatRole.Assistant, [.. calls]) { ModelId = model });
+                }
+            }
+
+            if (Wire.Bool(chunk, "done") == true)
+            {
+                // Text held back while deciding on a reasoning block is released before the stream ends.
+                FlushText(output);
+                Done = true;
+                output.Add(new ChatResponseUpdate(ChatRole.Assistant, [new UsageContent(Usage(chunk))])
+                {
+                    FinishReason = _calls > 0 ? ChatFinishReason.ToolCalls : Finish(Wire.String(chunk, "done_reason") ?? "stop"),
+                    ModelId = Wire.String(chunk, "model") ?? model,
+                });
+            }
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or NotSupportedException)
+
+        public override void End(List<ChatResponseUpdate> output)
         {
-            throw new HttpRequestException("Primary endpoint returned a malformed response.", e);
-        }
-    }
-
-    private static bool IsLoopbackLiteral(Uri endpoint) =>
-        endpoint.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6
-        && IPAddress.TryParse(endpoint.IdnHost, out var address)
-        && address.AddressFamily is AddressFamily.InterNetwork or AddressFamily.InterNetworkV6
-        && IPAddress.IsLoopback(address);
-
-    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-        Streaming(messages, options, cancellationToken);
-
-    public object? GetService(Type serviceType, object? serviceKey = null)
-    {
-        ArgumentNullException.ThrowIfNull(serviceType);
-        return serviceKey is null && serviceType.IsInstanceOfType(Metadata) ? Metadata : serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
-    }
-
-    public void Dispose() => _http.Dispose();
-
-    private async IAsyncEnumerable<ChatResponseUpdate> Streaming(IEnumerable<ChatMessage> messages, ChatOptions? options, [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        // The slice needs one validated object, not deltas: surface the whole answer as a single update.
-        var response = await GetResponseAsync(messages, options, cancellationToken).ConfigureAwait(false);
-        foreach (var update in response.ToChatResponseUpdates())
-        {
-            yield return update;
+            FlushText(output);
+            if (!Done)
+            {
+                throw Truncated();
+            }
         }
     }
 }

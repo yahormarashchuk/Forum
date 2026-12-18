@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Host IO: SQLite, primary HTTP transport, indexing, per-user storage, Git and the worker client. -->
   <PropertyGroup>
+    <!-- LibraryImport marshalling for the Windows Credential Manager vault (by-ref native structs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>Forum.Platform</RootNamespace>
   </PropertyGroup>
   <ItemGroup>

@@ -15,6 +15,9 @@ public sealed class MigrationTests
 
     internal const string InitialMigration = "20261217142904_InitialChatHistory";
 
+    /// <summary>F11: the primary profile registry and capability cache.</summary>
+    internal const string ProfilesMigration = "20261217171403_AddPrimaryProfiles";
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -24,7 +27,7 @@ public sealed class MigrationTests
         await using (var store = ChatDatabase.Open(directory.Options()))
         {
             Assert.Equal(StoreMode.ReadWrite, store.Mode);
-            Assert.Equal([InitialMigration], store.AppliedMigrations);
+            Assert.Equal([InitialMigration, ProfilesMigration], store.AppliedMigrations);
             Assert.Null(store.BackupPath);
             Assert.Equal(0, store.RecoveredPartialMessages);
         }
@@ -35,13 +38,17 @@ public sealed class MigrationTests
     }
 
     [Fact]
-    public async Task TheV1FixtureOpensWithItsHistoryIntact()
+    public async Task TheV1FixtureUpgradesToTheProfileRegistryWithABackupAndItsHistoryIntact()
     {
+        // The real released upgrade path: v1 (F10) to the F11 registry.
         using var directory = Fixture();
         await using var store = ChatDatabase.Open(directory.Options());
-        Assert.Equal([InitialMigration], store.AppliedMigrations);
-        Assert.Null(store.BackupPath);
+        Assert.Equal([InitialMigration, ProfilesMigration], store.AppliedMigrations);
+        Assert.NotNull(store.BackupPath);
+        Assert.Equal("0", Sql.Scalar(store.BackupPath!, "SELECT count(*) FROM sqlite_master WHERE name = 'PrimaryProfiles'"));
+        Assert.Equal("1", Sql.Scalar(directory.Database, "SELECT count(*) FROM sqlite_master WHERE name = 'PrimaryProfiles'"));
         await AssertFixtureHistory(store);
+        Assert.Empty(await store.ListProfilesAsync(Token));
     }
 
     [Fact]
@@ -52,7 +59,7 @@ public sealed class MigrationTests
         await using (var store = ChatDatabase.Open(WithV2(directory.Options(), afterMigrate: () => markerDuringUpgrade = File.Exists(Path.Join(directory.Path, ChatDatabase.RecoveryMarkerFileName)))))
         {
             Assert.Equal(StoreMode.ReadWrite, store.Mode);
-            Assert.Equal([InitialMigration, TestAddsMessageTags.Id], store.AppliedMigrations);
+            Assert.Equal([InitialMigration, ProfilesMigration, TestAddsMessageTags.Id], store.AppliedMigrations);
             Assert.NotNull(store.BackupPath);
             await AssertFixtureHistory(store);
             var chat = await store.CreateChatAsync("After upgrade", Token);

@@ -1,0 +1,7 @@
+{
+  "transport": "OllamaNative",
+  "cancelToReturnMs": 2.88,
+  "cancelToSocketClosedMs": 0.78,
+  "storedStatus": "Cancelled",
+  "storedChars": 15
+}
