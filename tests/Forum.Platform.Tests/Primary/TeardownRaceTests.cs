@@ -29,8 +29,8 @@ public sealed class TeardownRaceTests
         var idle = code == PrimaryErrorCodes.IdleTimeout;
         var deadlines = idle
             ? new PrimaryDeadlines(Long, Long, TimeSpan.FromMilliseconds(150), Long)
-            : new PrimaryDeadlines(TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(400));
-        var body = new TornDownBody("data: first\n", idle ? TimeSpan.Zero : TimeSpan.FromMilliseconds(250));
+            : new PrimaryDeadlines(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+        var body = new TornDownBody("data: first\n", idle ? TimeSpan.Zero : TimeSpan.FromSeconds(1));
         var telemetry = new RecordingTelemetry();
         using var connection = Connect(deadlines, body, telemetry);
         await using var exchange = await connection.SendAsync(HttpMethod.Post, "v1/chat/completions", [], "text/event-stream", PrimaryCallKind.Stream, Token);
@@ -49,12 +49,14 @@ public sealed class TeardownRaceTests
     public async Task DataThatCompletesTheBodyIsNotFailedByTheDeadlineThatRacedIt()
     {
         var body = new TornDownBody("data: last\n");
-        using var connection = Connect(new PrimaryDeadlines(Long, Long, TimeSpan.FromMilliseconds(150), Long), body, null);
+        var telemetry = new RecordingTelemetry();
+        using var connection = Connect(new PrimaryDeadlines(Long, Long, TimeSpan.FromMilliseconds(150), Long), body, telemetry);
         await using var exchange = await connection.SendAsync(HttpMethod.Post, "v1/chat/completions", [], "text/event-stream", PrimaryCallKind.Stream, Token);
 
         // The caller needs no further read: the stream's own end was in the bytes already received.
         Assert.Equal("data: last", await exchange.ReadLineAsync());
         exchange.Complete("COMPLETED", 4, 0);
+        Assert.Equal("COMPLETED", Assert.Single(telemetry.Records).Outcome);
         Assert.Equal(0, body.DisposedReads);
     }
 
