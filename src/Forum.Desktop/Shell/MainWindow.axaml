@@ -1,0 +1,153 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:Forum.Desktop.Shell"
+        xmlns:views="clr-namespace:Forum.Desktop.Views"
+        x:Class="Forum.Desktop.Shell.MainWindow"
+        x:ClassModifier="internal"
+        x:DataType="shell:ShellViewModel"
+        Title="Forum"
+        Width="{DynamicResource Forum.Size.WindowInitialWidth}"
+        Height="{DynamicResource Forum.Size.WindowInitialHeight}"
+        Background="{DynamicResource Forum.Brush.Surface}"
+        Foreground="{DynamicResource Forum.Brush.Foreground}">
+
+  <!-- Window size, minimum size and inspector collapse priority await the Forma v0.2 reference (docs/DESIGN.md). -->
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NewChatCommand}" />
+    <KeyBinding Gesture="Ctrl+D1" Command="{Binding ChatNav.ActivateCommand}" />
+    <KeyBinding Gesture="Ctrl+D2" Command="{Binding TasksNav.ActivateCommand}" />
+    <KeyBinding Gesture="Ctrl+D3" Command="{Binding SkillsNav.ActivateCommand}" />
+    <KeyBinding Gesture="Ctrl+D4" Command="{Binding ContextNav.ActivateCommand}" />
+    <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding SettingsNav.ActivateCommand}" />
+    <KeyBinding Gesture="Ctrl+I" Command="{Binding Inspector.ToggleCommand}" />
+  </Window.KeyBindings>
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="shell:ChatPageViewModel"><views:ChatView /></DataTemplate>
+    <DataTemplate DataType="shell:TasksPageViewModel"><views:TasksView /></DataTemplate>
+    <DataTemplate DataType="shell:SkillsPageViewModel"><views:SkillsView /></DataTemplate>
+    <DataTemplate DataType="shell:ContextPageViewModel"><views:ContextView /></DataTemplate>
+    <DataTemplate DataType="shell:SettingsPageViewModel"><views:SettingsView /></DataTemplate>
+  </Window.DataTemplates>
+
+  <Grid ColumnDefinitions="Auto,*,Auto">
+
+    <!-- Left navigation -->
+    <Border Grid.Column="0" Classes="sidebar" x:Name="Sidebar">
+      <!-- Reading order is Tab order: New chat, recent conversations, workspace views, Settings. -->
+      <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Row="0" Spacing="{DynamicResource Forum.Space.ButtonGap}">
+          <!-- Product name as text: the Forum logo has not been supplied. -->
+          <TextBlock Classes="product" Text="Forum" Margin="{DynamicResource Forum.Padding.Button}" />
+          <Button Classes="nav" x:Name="NewChatButton" Content="New chat"
+                  Command="{Binding NewChatCommand}"
+                  ToolTip.Tip="New chat (Ctrl+N)"
+                  AutomationProperties.AutomationId="nav-new-chat"
+                  AutomationProperties.Name="New chat" />
+          <TextBlock Classes="caption" Text="Recent" Margin="{DynamicResource Forum.Padding.Button}" />
+        </StackPanel>
+
+        <DockPanel Grid.Row="1">
+          <TextBlock DockPanel.Dock="Top" Classes="error" TextWrapping="Wrap"
+                     Text="{Binding ErrorText}" IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ListBox x:Name="ConversationList" Classes="conversations"
+                   ItemsSource="{Binding Conversations}"
+                   SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
+                   SelectionMode="Single"
+                   AutomationProperties.AutomationId="nav-conversations"
+                   AutomationProperties.Name="Recent conversations">
+            <ListBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding ChatNav.ActivateCommand}" />
+            </ListBox.KeyBindings>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="shell:ConversationItemViewModel">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.Name="{Binding Title}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+        <StackPanel Grid.Row="2" Spacing="{DynamicResource Forum.Space.ButtonGap}">
+          <ItemsControl ItemsSource="{Binding Workspace}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="{DynamicResource Forum.Space.ButtonGap}" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="shell:NavItemViewModel">
+                <Button Classes="nav" Classes.active="{Binding IsActive}"
+                        Content="{Binding Label}"
+                        Command="{Binding ActivateCommand}"
+                        ToolTip.Tip="{Binding ToolTip}"
+                        AutomationProperties.AutomationId="{Binding AutomationId}"
+                        AutomationProperties.Name="{Binding Label}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="nav" Classes.active="{Binding SettingsNav.IsActive}"
+                  Content="{Binding SettingsNav.Label}"
+                  Command="{Binding SettingsNav.ActivateCommand}"
+                  ToolTip.Tip="{Binding SettingsNav.ToolTip}"
+                  AutomationProperties.AutomationId="{Binding SettingsNav.AutomationId}"
+                  AutomationProperties.Name="{Binding SettingsNav.Label}" />
+        </StackPanel>
+
+      </Grid>
+    </Border>
+
+    <!-- Top bar and content region -->
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Top" Classes="topbar" x:Name="TopBar">
+        <!-- Reading order is Tab order: model selector on the left, inspector toggle on the right. -->
+        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+          <Button Grid.Column="0" x:Name="ModelSelector" HorizontalAlignment="Left"
+                  Content="{Binding ModelSelector.DisplayName}"
+                  Command="{Binding SettingsNav.ActivateCommand}"
+                  ToolTip.Tip="Primary model"
+                  AutomationProperties.AutomationId="top-model"
+                  AutomationProperties.Name="Primary model" />
+          <ToggleButton Grid.Column="1" x:Name="InspectorToggle" Content="Inspector"
+                        IsChecked="{Binding Inspector.IsOpen, Mode=TwoWay}"
+                        ToolTip.Tip="Inspector (Ctrl+I)"
+                        AutomationProperties.AutomationId="top-inspector"
+                        AutomationProperties.Name="Inspector" />
+        </Grid>
+      </Border>
+      <ContentControl x:Name="ContentRegion" Content="{Binding CurrentPage}"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </DockPanel>
+
+    <!-- Optional right inspector -->
+    <Border Grid.Column="2" Classes="inspector" x:Name="InspectorPanel"
+            IsVisible="{Binding Inspector.IsOpen}"
+            AutomationProperties.AutomationId="inspector"
+            AutomationProperties.Name="Inspector">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Forum.Space.ButtonGap}" Margin="{DynamicResource Forum.Margin.Stack}">
+          <TextBlock Classes="title" Text="Inspector" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Forum.Space.ButtonGap}">
+            <Button Classes="compact nav" Classes.active="{Binding Inspector.IsChatSection}" Content="Chat"
+                    Command="{Binding Inspector.ShowChatCommand}"
+                    AutomationProperties.AutomationId="inspector-chat"
+                    AutomationProperties.Name="Chat settings" />
+            <Button Classes="compact nav" Classes.active="{Binding Inspector.IsHealthSection}" Content="Health"
+                    Command="{Binding Inspector.ShowHealthCommand}"
+                    AutomationProperties.AutomationId="inspector-health"
+                    AutomationProperties.Name="Health" />
+          </StackPanel>
+        </StackPanel>
+        <Panel>
+          <StackPanel x:Name="InspectorChatSection" IsVisible="{Binding Inspector.IsChatSection}" Spacing="{DynamicResource Forum.Space.ButtonGap}">
+            <TextBlock Classes="caption" Text="Conversation" />
+            <TextBlock x:Name="InspectorConversationTitle" Text="{Binding Inspector.ConversationTitle}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" Text="No overrides." />
+          </StackPanel>
+          <StackPanel x:Name="InspectorHealthSection" IsVisible="{Binding Inspector.IsHealthSection}" Spacing="{DynamicResource Forum.Space.ButtonGap}">
+            <TextBlock Classes="caption" Text="Primary endpoint and coding agents" />
+            <TextBlock Classes="muted" Text="{Binding Inspector.HealthText}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

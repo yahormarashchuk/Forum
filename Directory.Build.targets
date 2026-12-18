@@ -1,0 +1,10 @@
+<Project>
+  <!-- MSBuild imports this file after every NuGet package's targets, so the definitions below win.
+
+       Avalonia.BuildServices (pulled in by every Avalonia package through buildTransitive) defines the
+       AvaloniaStats target, which sends build-time usage data over the network before CoreCompile.
+       Forum builds make no network calls: replace it with an empty target for every project, whatever
+       its package graph. Projects that restore Avalonia also exclude the package's assets directly
+       (enforced by tests/Forum.Architecture.Tests). -->
+  <Target Name="AvaloniaStats" />
+</Project>

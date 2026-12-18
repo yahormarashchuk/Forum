@@ -1,0 +1,103 @@
+<!-- Shared control styles. Values come only from Themes/Tokens.axaml. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Style Selector="TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Forum.FontSize.Body}" />
+  </Style>
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="{DynamicResource Forum.FontSize.Title}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.product">
+    <Setter Property="FontSize" Value="{DynamicResource Forum.FontSize.Product}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.caption">
+    <Setter Property="FontSize" Value="{DynamicResource Forum.FontSize.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource Forum.Brush.ForegroundMuted}" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource Forum.Brush.ForegroundMuted}" />
+  </Style>
+  <Style Selector="TextBlock.error">
+    <Setter Property="Foreground" Value="{DynamicResource Forum.Brush.Error}" />
+  </Style>
+
+  <!-- Standard and compact buttons -->
+  <Style Selector="Button, ToggleButton">
+    <Setter Property="MinHeight" Value="{DynamicResource Forum.Size.ButtonHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource Forum.Padding.Button}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Forum.Radius.Control}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.compact, ToggleButton.compact">
+    <Setter Property="MinHeight" Value="{DynamicResource Forum.Size.ButtonHeightCompact}" />
+    <Setter Property="Height" Value="{DynamicResource Forum.Size.ButtonHeightCompact}" />
+  </Style>
+
+  <!-- Left-navigation rows -->
+  <Style Selector="Button.nav">
+    <Setter Property="Height" Value="{DynamicResource Forum.Size.ButtonHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Forum.Brush.Foreground}" />
+  </Style>
+  <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Forum.Brush.SurfaceHover}" />
+  </Style>
+  <Style Selector="Button.nav.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Forum.Brush.SurfaceSelected}" />
+  </Style>
+
+  <!-- Recent conversations -->
+  <Style Selector="ListBox.conversations">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.conversations ListBoxItem">
+    <Setter Property="MinHeight" Value="{DynamicResource Forum.Size.ButtonHeight}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Padding" Value="{DynamicResource Forum.Padding.Button}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Forum.Radius.Control}" />
+  </Style>
+
+  <Style Selector="ListBox.conversations ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Forum.Brush.SurfaceSelected}" />
+    <Setter Property="Foreground" Value="{DynamicResource Forum.Brush.Foreground}" />
+  </Style>
+
+  <!-- Checked toggles stay neutral rather than taking the platform accent -->
+  <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Forum.Brush.SurfaceSelected}" />
+    <Setter Property="Foreground" Value="{DynamicResource Forum.Brush.Foreground}" />
+  </Style>
+
+  <!-- Panels -->
+  <Style Selector="Border.sidebar">
+    <Setter Property="Width" Value="{DynamicResource Forum.Size.SidebarWidth}" />
+    <Setter Property="Background" Value="{DynamicResource Forum.Brush.SurfaceSidebar}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Forum.Brush.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Padding" Value="{DynamicResource Forum.Padding.Panel}" />
+  </Style>
+  <Style Selector="Border.topbar">
+    <Setter Property="Height" Value="{DynamicResource Forum.Size.TopBarHeight}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Forum.Brush.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="{DynamicResource Forum.Padding.Panel}" />
+  </Style>
+  <Style Selector="Border.inspector">
+    <Setter Property="Width" Value="{DynamicResource Forum.Size.InspectorWidth}" />
+    <Setter Property="Background" Value="{DynamicResource Forum.Brush.SurfaceRaised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Forum.Brush.Border}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="Padding" Value="{DynamicResource Forum.Padding.Panel}" />
+  </Style>
+  <Style Selector="Border.composer">
+    <Setter Property="BorderBrush" Value="{DynamicResource Forum.Brush.Border}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource Forum.Border.Hairline}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Forum.Radius.Control}" />
+    <Setter Property="Padding" Value="{DynamicResource Forum.Padding.Panel}" />
+  </Style>
+</Styles>

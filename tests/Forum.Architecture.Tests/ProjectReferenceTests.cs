@@ -12,6 +12,7 @@ public sealed class ProjectReferenceTests
         "src/Forum.Worker/Forum.Worker.csproj",
         "tests/Forum.Architecture.Tests/Forum.Architecture.Tests.csproj",
         "tests/Forum.Core.Tests/Forum.Core.Tests.csproj",
+        "tests/Forum.Desktop.Tests/Forum.Desktop.Tests.csproj",
         "tests/Forum.Platform.Tests/Forum.Platform.Tests.csproj",
         "tests/Forum.Slice.Tests/Forum.Slice.Tests.csproj",
         "tests/Forum.Worker.Tests/Forum.Worker.Tests.csproj",
@@ -91,5 +92,43 @@ public sealed class ProjectReferenceTests
         Assert.DoesNotContain(
             Assembly.Load("Forum.Worker").GetReferencedAssemblies(),
             a => a.Name?.StartsWith("Forum.", StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    [Fact]
+    public void AvaloniaBuildTelemetryIsExcludedWhereverAvaloniaIsRestored()
+    {
+        // Avalonia brings Avalonia.BuildServices, whose buildTransitive target sends usage data during every
+        // build. Each project that restores it must exclude all of its assets, so builds make no such call.
+        var checkedProjects = 0;
+        foreach (var relative in RepositoryLayout.AllProjectFiles())
+        {
+            var projectFile = Path.Combine(RepositoryLayout.Root, relative);
+            var lockFile = Path.Combine(Path.GetDirectoryName(projectFile)!, "packages.lock.json");
+            if (!File.Exists(lockFile) || !File.ReadAllText(lockFile).Contains("\"Avalonia.BuildServices\"", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            checkedProjects++;
+            var exclusion = System.Xml.Linq.XDocument.Load(projectFile)
+                .Descendants("PackageReference")
+                .SingleOrDefault(e => (string?)e.Attribute("Include") == "Avalonia.BuildServices");
+            Assert.True(exclusion is not null, relative + " restores Avalonia.BuildServices without excluding it");
+            Assert.Equal("all", (string?)exclusion.Attribute("ExcludeAssets"));
+            Assert.Equal("all", (string?)exclusion.Attribute("PrivateAssets"));
+        }
+
+        Assert.True(checkedProjects >= 3, "expected Forum.Desktop, its tests and these tests to restore Avalonia");
+    }
+
+    [Fact]
+    public void AvaloniaBuildTelemetryTargetIsReplacedForEveryProject()
+    {
+        // Directory.Build.targets is imported after package targets, so an empty AvaloniaStats target there
+        // wins even for a project that restores Avalonia without the direct exclusion.
+        var targets = System.Xml.Linq.XDocument.Load(Path.Combine(RepositoryLayout.Root, "Directory.Build.targets"));
+        var stats = Assert.Single(targets.Descendants("Target"), t => (string?)t.Attribute("Name") == "AvaloniaStats");
+        Assert.Empty(stats.Elements());
+        Assert.Null(stats.Attribute("DependsOnTargets"));
     }
 }

@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Avalonia arrives through Forum.Desktop; exclude its build-time telemetry target (see Directory.Build.targets). -->
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" PrivateAssets="all" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>

@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Forum.Desktop.Shell"
+             x:Class="Forum.Desktop.Views.TasksView"
+             x:ClassModifier="internal"
+             x:DataType="shell:TasksPageViewModel"
+             AutomationProperties.AutomationId="view-tasks"
+             AutomationProperties.Name="Tasks">
+  <!-- Fake content: the Tasks surface is supplied by its own feature. -->
+  <StackPanel Margin="{DynamicResource Forum.Padding.Content}" Spacing="{DynamicResource Forum.Space.ButtonGap}">
+    <TextBlock Classes="title" Text="{Binding Title}" />
+    <TextBlock Classes="muted" Text="{Binding EmptyText}" />
+  </StackPanel>
+</UserControl>
