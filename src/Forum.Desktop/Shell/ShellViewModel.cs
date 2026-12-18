@@ -9,22 +9,32 @@ namespace Forum.Desktop.Shell;
 /// current page, the composer, the model selector and the optional inspector. Pages are created once and
 /// kept, so their state survives navigation. Runs on the UI thread; storage calls are awaited, never waited.
 /// </summary>
+/// <remarks>
+/// The conversation catalog may arrive after the shell is shown: a store opened by a deferred initializer
+/// hands its catalog to <see cref="AttachCatalog"/>, which loads the recent list. Until then the list is
+/// empty and New chat is disabled.
+/// </remarks>
 internal sealed class ShellViewModel : ObservableObject
 {
-    /// <summary>How many recent conversations the left navigation loads.</summary>
+    /// <summary>How many recent conversations the left navigation shows.</summary>
     public const int RecentLimit = 50;
 
-    private readonly IConversationCatalog _catalog;
     private readonly Dictionary<ShellRoute, PageViewModel> _pages;
     private readonly Dictionary<ShellRoute, NavItemViewModel> _nav;
+    private readonly Dictionary<Guid, string> _drafts = [];
+    private readonly List<ConversationItemViewModel> _createdDuringLoad = [];
+    private readonly AsyncRelayCommand _newChat;
+    private IConversationCatalog? _catalog;
     private ShellRoute _route = ShellRoute.Chat;
     private PageViewModel _currentPage;
     private ConversationItemViewModel? _selectedConversation;
     private string? _loadError;
+    private string? _actionError;
+    private int _loadGeneration;
+    private bool _loading;
 
-    public ShellViewModel(IConversationCatalog catalog)
+    public ShellViewModel(IConversationCatalog? catalog = null)
     {
-        ArgumentNullException.ThrowIfNull(catalog);
         _catalog = catalog;
 
         Chat = new ChatPageViewModel(Composer);
@@ -46,7 +56,7 @@ internal sealed class ShellViewModel : ObservableObject
         _nav = new[] { ChatNav, TasksNav, SkillsNav, ContextNav, SettingsNav }.ToDictionary(n => n.Route);
         Workspace = [TasksNav, SkillsNav, ContextNav];
 
-        NewChatCommand = new AsyncRelayCommand(NewChatAsync);
+        _newChat = new AsyncRelayCommand(NewChatAsync, () => _catalog is not null);
     }
 
     public ObservableCollection<ConversationItemViewModel> Conversations { get; } = [];
@@ -66,13 +76,17 @@ internal sealed class ShellViewModel : ObservableObject
 
     public ChatPageViewModel Chat { get; }
 
+    /// <summary>The composer. Its draft belongs to the selected conversation and is swapped on selection.</summary>
     public ComposerViewModel Composer { get; } = new();
 
     public ModelSelectorViewModel ModelSelector { get; } = new();
 
     public InspectorViewModel Inspector { get; } = new();
 
-    public IAsyncRelayCommand NewChatCommand { get; }
+    /// <summary>Creates a conversation. Disabled until a catalog is attached.</summary>
+    public IAsyncRelayCommand NewChatCommand => _newChat;
+
+    public bool HasCatalog => _catalog is not null;
 
     public ShellRoute Route => _route;
 
@@ -88,14 +102,7 @@ internal sealed class ShellViewModel : ObservableObject
         get => _selectedConversation;
         set
         {
-            if (!SetProperty(ref _selectedConversation, value))
-            {
-                return;
-            }
-
-            Chat.Conversation = value;
-            Inspector.Conversation = value;
-            if (value is not null)
+            if (Select(value) && value is not null)
             {
                 Navigate(ShellRoute.Chat);
             }
@@ -106,8 +113,30 @@ internal sealed class ShellViewModel : ObservableObject
     public string? LoadError
     {
         get => _loadError;
-        private set => SetProperty(ref _loadError, value);
+        private set
+        {
+            if (SetProperty(ref _loadError, value))
+            {
+                OnPropertyChanged(nameof(ErrorText));
+            }
+        }
     }
+
+    /// <summary>Set when the last user action (such as New chat) failed; cleared by the next success.</summary>
+    public string? ActionError
+    {
+        get => _actionError;
+        private set
+        {
+            if (SetProperty(ref _actionError, value))
+            {
+                OnPropertyChanged(nameof(ErrorText));
+            }
+        }
+    }
+
+    /// <summary>What the navigation shows under Recent: the action error first, then the load error.</summary>
+    public string? ErrorText => _actionError ?? _loadError;
 
     /// <summary>Returns the page instance for <paramref name="route"/>; the same instance on every call.</summary>
     public PageViewModel Page(ShellRoute route) => _pages[route];
@@ -127,67 +156,169 @@ internal sealed class ShellViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Supplies the conversation catalog once it is available (for example after a deferred initializer opened
+    /// the store) and loads the recent list. Call on the UI thread. A second catalog is refused.
+    /// </summary>
+    public Task AttachCatalog(IConversationCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (_catalog is not null)
+        {
+            throw new InvalidOperationException("A conversation catalog is already attached.");
+        }
+
+        _catalog = catalog;
+        OnPropertyChanged(nameof(HasCatalog));
+        _newChat.NotifyCanExecuteChanged();
+        return LoadAsync();
+    }
+
+    /// <summary>
     /// Loads the recent conversation list. Keeps the current selection when it is still listed, otherwise
-    /// selects the most recent conversation. A failure leaves the shell usable and sets <see cref="LoadError"/>.
+    /// selects the most recent conversation. Only the newest of overlapping loads is applied, and a chat created
+    /// while a load was in flight is kept even when the load's snapshot predates it. A failure leaves the shell
+    /// usable and sets <see cref="LoadError"/>. Does nothing before a catalog is attached.
     /// </summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
+        if (_catalog is not { } catalog)
+        {
+            return;
+        }
+
+        var generation = ++_loadGeneration;
+        if (!_loading)
+        {
+            _createdDuringLoad.Clear();
+        }
+
+        _loading = true;
         IReadOnlyList<Core.Chats.Chat> chats;
         try
         {
-            chats = await _catalog.ListRecentAsync(RecentLimit, cancellationToken);
+            chats = await catalog.ListRecentAsync(RecentLimit, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            FinishLoad(generation);
             return;
         }
 #pragma warning disable CA1031 // Storage failures must not take down the shell; the message is fixed and content-free.
         catch (Exception)
 #pragma warning restore CA1031
         {
-            LoadError = "Recent conversations could not be loaded.";
+            if (generation == _loadGeneration)
+            {
+                LoadError = "Recent conversations could not be loaded.";
+            }
+
+            FinishLoad(generation);
             return;
+        }
+
+        if (generation != _loadGeneration)
+        {
+            return; // A newer load owns the list.
         }
 
         LoadError = null;
         var selectedId = _selectedConversation?.Id;
+        var listed = chats.Select(c => c.Id).ToHashSet();
+        var items = _createdDuringLoad.Where(c => !listed.Contains(c.Id))
+            .Concat(chats.Select(c => new ConversationItemViewModel(c)))
+            .Take(RecentLimit)
+            .ToList();
+        FinishLoad(generation);
+
         Conversations.Clear();
-        foreach (var chat in chats)
+        foreach (var item in items)
         {
-            Conversations.Add(new ConversationItemViewModel(chat));
+            Conversations.Add(item);
         }
 
         var keep = selectedId is { } id ? Conversations.FirstOrDefault(c => c.Id == id) : null;
-        SetSelectionWithoutNavigating(keep ?? Conversations.FirstOrDefault());
+        Select(keep ?? Conversations.FirstOrDefault());
+    }
+
+    private void FinishLoad(int generation)
+    {
+        if (generation == _loadGeneration)
+        {
+            _loading = false;
+            _createdDuringLoad.Clear();
+        }
     }
 
     private async Task NewChatAsync()
     {
+        if (_catalog is not { } catalog)
+        {
+            return;
+        }
+
         Core.Chats.Chat chat;
         try
         {
-            chat = await _catalog.CreateAsync("New chat", CancellationToken.None);
+            chat = await catalog.CreateAsync("New chat", CancellationToken.None);
         }
 #pragma warning disable CA1031 // See LoadAsync.
         catch (Exception)
 #pragma warning restore CA1031
         {
-            LoadError = "A new conversation could not be created.";
+            ActionError = "A new conversation could not be created.";
             return;
         }
 
+        ActionError = null;
         var item = new ConversationItemViewModel(chat);
+        if (_loading)
+        {
+            _createdDuringLoad.Add(item);
+        }
+
         Conversations.Insert(0, item);
+        while (Conversations.Count > RecentLimit)
+        {
+            Conversations.RemoveAt(Conversations.Count - 1);
+        }
+
         SelectedConversation = item;
         Navigate(ShellRoute.Chat);
     }
 
-    private void SetSelectionWithoutNavigating(ConversationItemViewModel? value)
+    /// <summary>Changes the selection without changing route; stashes the outgoing draft and restores the incoming one.</summary>
+    private bool Select(ConversationItemViewModel? value)
     {
-        if (SetProperty(ref _selectedConversation, value, nameof(SelectedConversation)))
+        var previous = _selectedConversation;
+        if (ReferenceEquals(previous, value) || (previous is not null && value is not null && previous.Id == value.Id && !Conversations.Contains(previous)))
         {
-            Chat.Conversation = value;
-            Inspector.Conversation = value;
+            // Same object, or a reload replaced the item for the same conversation: keep the draft, adopt the new item.
+            if (!ReferenceEquals(previous, value))
+            {
+                SetProperty(ref _selectedConversation, value, nameof(SelectedConversation));
+                Chat.Conversation = value;
+                Inspector.Conversation = value;
+            }
+
+            return false;
         }
+
+        if (previous is not null)
+        {
+            if (Composer.Draft.Length > 0)
+            {
+                _drafts[previous.Id] = Composer.Draft;
+            }
+            else
+            {
+                _drafts.Remove(previous.Id);
+            }
+        }
+
+        SetProperty(ref _selectedConversation, value, nameof(SelectedConversation));
+        Composer.Draft = value is not null && _drafts.TryGetValue(value.Id, out var draft) ? draft : string.Empty;
+        Chat.Conversation = value;
+        Inspector.Conversation = value;
+        return true;
     }
 }

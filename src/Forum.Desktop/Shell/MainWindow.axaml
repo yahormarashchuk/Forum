@@ -50,7 +50,7 @@
 
         <DockPanel Grid.Row="1">
           <TextBlock DockPanel.Dock="Top" Classes="error" TextWrapping="Wrap"
-                     Text="{Binding LoadError}" IsVisible="{Binding LoadError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                     Text="{Binding ErrorText}" IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <ListBox x:Name="ConversationList" Classes="conversations"
                    ItemsSource="{Binding Conversations}"
                    SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"

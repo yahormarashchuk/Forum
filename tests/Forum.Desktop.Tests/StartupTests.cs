@@ -183,7 +183,7 @@ public sealed class StartupTests
 
         await startup.DisposeAsync();
 
-        Assert.Throws<ObjectDisposedException>(startup.Start);
+        startup.Start();
         Assert.False(startup.Started);
     }
 
@@ -243,10 +243,12 @@ public sealed class StartupTests
 
         public void Release() => _gate.SetResult();
 
+        // The snapshot is taken when the read starts, as a store read would; the answer arrives on Release.
         public async Task<IReadOnlyList<Chat>> ListRecentAsync(int limit, CancellationToken cancellationToken)
         {
+            var snapshot = await _inner.ListRecentAsync(limit, cancellationToken);
             await _gate.Task.WaitAsync(cancellationToken);
-            return await _inner.ListRecentAsync(limit, cancellationToken);
+            return snapshot;
         }
 
         public Task<Chat> CreateAsync(string title, CancellationToken cancellationToken) => _inner.CreateAsync(title, cancellationToken);

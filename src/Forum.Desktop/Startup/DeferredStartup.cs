@@ -38,6 +38,7 @@ internal sealed class DeferredStartup : IAsyncDisposable
     private readonly List<DeferredOutcome> _outcomes = [];
     private readonly Lock _gate = new();
     private Task? _run;
+    private bool _disposed;
 
     public DeferredStartup(IEnumerable<IDeferredInitializer> initializers, StartupTimeline timeline, TimeProvider? time = null)
     {
@@ -84,17 +85,16 @@ internal sealed class DeferredStartup : IAsyncDisposable
         }
     }
 
-    /// <summary>Starts the initializers on the thread pool. Idempotent; returns immediately.</summary>
+    /// <summary>Starts the initializers on the thread pool. Idempotent; returns immediately; does nothing after disposal.</summary>
     public void Start()
     {
         lock (_gate)
         {
-            if (_run is not null)
+            if (_run is not null || _disposed)
             {
                 return;
             }
 
-            ObjectDisposedException.ThrowIf(_cancellation.IsCancellationRequested, this);
             _timeline.Mark(StartupMarks.DeferredStarted);
             var token = _cancellation.Token;
             _run = Task.Run(() => RunAsync(token), CancellationToken.None);
@@ -106,6 +106,13 @@ internal sealed class DeferredStartup : IAsyncDisposable
         Task? run;
         lock (_gate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            // Under the same lock as Start: once disposed, no run can begin, and a run that began is awaited.
+            _disposed = true;
             run = _run;
         }
 
@@ -123,27 +130,28 @@ internal sealed class DeferredStartup : IAsyncDisposable
         foreach (var initializer in _initializers)
         {
             var started = _time.GetTimestamp();
+            var name = SafeName(initializer);
             DeferredOutcome outcome;
             if (cancellationToken.IsCancellationRequested)
             {
-                outcome = new DeferredOutcome(initializer.Name, DeferredStatus.Cancelled, TimeSpan.Zero, null);
+                outcome = new DeferredOutcome(name, DeferredStatus.Cancelled, TimeSpan.Zero, null);
             }
             else
             {
                 try
                 {
                     await initializer.InitializeAsync(cancellationToken).ConfigureAwait(false);
-                    outcome = new DeferredOutcome(initializer.Name, DeferredStatus.Completed, _time.GetElapsedTime(started), null);
+                    outcome = new DeferredOutcome(name, DeferredStatus.Completed, _time.GetElapsedTime(started), null);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    outcome = new DeferredOutcome(initializer.Name, DeferredStatus.Cancelled, _time.GetElapsedTime(started), null);
+                    outcome = new DeferredOutcome(name, DeferredStatus.Cancelled, _time.GetElapsedTime(started), null);
                 }
 #pragma warning disable CA1031 // One failing initializer is recorded and must not stop the others or crash the shell.
                 catch (Exception e)
 #pragma warning restore CA1031
                 {
-                    outcome = new DeferredOutcome(initializer.Name, DeferredStatus.Failed, _time.GetElapsedTime(started), e.GetType().FullName);
+                    outcome = new DeferredOutcome(name, DeferredStatus.Failed, _time.GetElapsedTime(started), e.GetType().FullName);
                 }
             }
 
@@ -154,5 +162,19 @@ internal sealed class DeferredStartup : IAsyncDisposable
         }
 
         _timeline.Mark(StartupMarks.DeferredCompleted);
+    }
+
+    private static string SafeName(IDeferredInitializer initializer)
+    {
+        try
+        {
+            return initializer.Name;
+        }
+#pragma warning disable CA1031 // A broken diagnostic name must not fault the run.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return initializer.GetType().Name;
+        }
     }
 }

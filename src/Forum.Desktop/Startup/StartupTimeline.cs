@@ -15,14 +15,21 @@ internal static class StartupMarks
     /// <summary>The shell window raised <c>Opened</c>.</summary>
     public const string ShellOpened = "shell-opened";
 
-    /// <summary>The compositor ran the first animation-frame callback for the shell window.</summary>
+    /// <summary>
+    /// The first animation-frame callback for the shell window ran on the UI thread: the start of the first
+    /// render tick, before that frame's layout and commit.
+    /// </summary>
     public const string FirstFrame = "first-frame";
 
     /// <summary>
-    /// The first frame was committed and the UI thread drained everything above background priority
-    /// (layout, render commit, queued input): the shell and its composer accept input.
+    /// After the first frame's layout and render commit, the UI thread drained everything above background
+    /// priority (including queued input): the shell and its composer accept input. Render-thread presentation
+    /// of that frame is asynchronous and not included.
     /// </summary>
     public const string Interactive = "interactive";
+
+    /// <summary>No frame arrived within the fallback period after Opened (for example a minimized start); deferred work was released anyway.</summary>
+    public const string InteractiveFallback = "interactive-fallback";
 
     /// <summary>Deferred service initialization (store opening, adapter probes) began, after <see cref="Interactive"/>.</summary>
     public const string DeferredStarted = "deferred-started";

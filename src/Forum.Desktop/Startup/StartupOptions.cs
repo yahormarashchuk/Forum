@@ -20,7 +20,7 @@ internal sealed record StartupOptions(string? TracePath, bool ExitWhenInteractiv
             switch (args[i])
             {
                 case "--startup-trace" when i + 1 < args.Count && !string.IsNullOrWhiteSpace(args[i + 1]):
-                    trace = Path.GetFullPath(args[++i]);
+                    trace = FullPathOrNull(args[++i]);
                     break;
                 case "--exit-when-interactive":
                     exit = true;
@@ -31,5 +31,18 @@ internal sealed record StartupOptions(string? TracePath, bool ExitWhenInteractiv
         }
 
         return new StartupOptions(trace, exit);
+    }
+
+    // A diagnostic switch must never stop the app from starting: an unusable path just disables the trace.
+    private static string? FullPathOrNull(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+        {
+            return null;
+        }
     }
 }

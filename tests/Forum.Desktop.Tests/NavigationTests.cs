@@ -78,6 +78,7 @@ public sealed class NavigationTests
 
         Assert.Equal(Enum.Parse<ShellRoute>(route), harness.Shell.Route);
         Assert.IsType(view, harness.CurrentView);
+        Assert.Equal(string.Empty, harness.Shell.Composer.Draft);
     }
 
     [AvaloniaFact]
@@ -155,6 +156,8 @@ public sealed class NavigationTests
     public void Every_interactive_shell_control_has_an_accessible_name()
     {
         var harness = ShellHarness.Open();
+        harness.Shell.Inspector.IsOpen = true;
+        ShellHarness.Pump();
 
         var unnamed = harness.Window.GetVisualDescendantsOfType<Avalonia.Controls.Primitives.TemplatedControl>()
             .Where(c => c is Avalonia.Controls.Button or Avalonia.Controls.Primitives.ToggleButton or Avalonia.Controls.TextBox or Avalonia.Controls.ComboBox or Avalonia.Controls.ListBox)

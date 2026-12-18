@@ -14,7 +14,8 @@ namespace Forum.Desktop;
 /// </summary>
 internal sealed partial class App : Application
 {
-    private static readonly TimeSpan ShutdownGrace = TimeSpan.FromSeconds(2);
+    /// <summary>How long exit waits for deferred work and owned resources to stop.</summary>
+    public static readonly TimeSpan ShutdownGrace = TimeSpan.FromSeconds(2);
 
     private readonly StartupTimeline _timeline;
     private readonly StartupOptions _options;
@@ -39,9 +40,9 @@ internal sealed partial class App : Application
         {
             var composition = ShellComposition.Create(_timeline, onInteractive: () => OnInteractive(desktop));
             desktop.MainWindow = composition.Window;
-            // Cancel deferred work on exit and give it a bounded time to stop; an initializer that ignores
-            // cancellation, or waits on the UI thread, cannot hold the process open.
-            desktop.Exit += (_, _) => composition.Deferred.DisposeAsync().AsTask().Wait(ShutdownGrace);
+
+            // Bounded: an initializer that ignores cancellation, or waits on the UI thread, cannot hold the process open.
+            desktop.Exit += (_, _) => composition.Shutdown(ShutdownGrace);
             _timeline.Mark(StartupMarks.AppInitialized);
         }
 
@@ -55,27 +56,6 @@ internal sealed partial class App : Application
             return;
         }
 
-        var report = _timeline.ToJson();
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                if (_options.TracePath is { } path)
-                {
-                    await File.WriteAllTextAsync(path, report).ConfigureAwait(false);
-                }
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // A diagnostic trace that cannot be written must not affect the app.
-            }
-            finally
-            {
-                if (_options.ExitWhenInteractive)
-                {
-                    Dispatcher.UIThread.Post(() => desktop.Shutdown());
-                }
-            }
-        });
+        _ = StartupReporter.ReportAsync(_timeline, _options, () => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
     }
 }
