@@ -25,6 +25,7 @@ No fifth production project, and no project compiles or embeds files from outsid
 - Every project commits `packages.lock.json`. After changing a reference run `dotnet restore Forum.slnx` and commit the updated lock files; CI restores with `--locked-mode` and fails on drift.
 - NuGet audit runs on restore for direct and transitive packages; an advisory of moderate or higher severity fails restore. A weekly scheduled CI run surfaces new advisories before they block a PR.
 - Record each new package (and any native binary) in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) with its license.
+- Builds make no network calls of their own. Avalonia brings `Avalonia.BuildServices`, a build-time telemetry target: every project that restores it references it with `ExcludeAssets="all" PrivateAssets="all"`, and `Directory.Build.targets` replaces its `AvaloniaStats` target for every project. `tests/Forum.Architecture.Tests` enforces both.
 
 ## Warnings, analyzers and formatting
 

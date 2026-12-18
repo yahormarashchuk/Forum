@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Forum.Desktop.Shell"
+             x:Class="Forum.Desktop.Views.ChatView"
+             x:ClassModifier="internal"
+             x:DataType="shell:ChatPageViewModel"
+             AutomationProperties.AutomationId="view-chat"
+             AutomationProperties.Name="Chat">
+  <DockPanel Margin="{DynamicResource Forum.Padding.Content}">
+    <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Heading}" Margin="{DynamicResource Forum.Margin.Stack}" />
+
+    <!-- Bottom composer: Skills and file controls, coding-agent selector (independent of the primary model), draft and send. -->
+    <Border DockPanel.Dock="Bottom" Classes="composer" x:Name="Composer">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="{DynamicResource Forum.Space.ButtonGap}"
+                    Margin="{DynamicResource Forum.Margin.ComposerControls}">
+          <Button Classes="compact" Content="Skills" Command="{Binding Composer.AddSkillCommand}"
+                  AutomationProperties.AutomationId="composer-skills" AutomationProperties.Name="Add Skill" />
+          <Button Classes="compact" Content="Attach" Command="{Binding Composer.AttachCommand}"
+                  AutomationProperties.AutomationId="composer-attach" AutomationProperties.Name="Attach files or folders" />
+          <ComboBox x:Name="CodingAgentSelector" MinHeight="{DynamicResource Forum.Size.ButtonHeightCompact}"
+                    ItemsSource="{Binding Composer.CodingAgents}"
+                    SelectedItem="{Binding Composer.CodingAgent, Mode=TwoWay}"
+                    AutomationProperties.AutomationId="composer-coding-agent"
+                    AutomationProperties.Name="Coding agent" />
+        </StackPanel>
+        <Button DockPanel.Dock="Right" Content="Send" VerticalAlignment="Bottom"
+                Command="{Binding Composer.SendCommand}"
+                AutomationProperties.AutomationId="composer-send" AutomationProperties.Name="Send" />
+        <TextBox x:Name="ComposerInput" Text="{Binding Composer.Draft, Mode=TwoWay}"
+                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="{DynamicResource Forum.Size.ComposerMaxHeight}"
+                 PlaceholderText="Message"
+                 Margin="{DynamicResource Forum.Margin.ComposerInput}"
+                 AutomationProperties.AutomationId="composer-input"
+                 AutomationProperties.Name="Message" />
+      </DockPanel>
+    </Border>
+
+    <!-- Conversation region: the message list arrives with chat interaction. -->
+    <Border x:Name="ConversationRegion" Margin="{DynamicResource Forum.Margin.Stack}"
+            AutomationProperties.AutomationId="conversation-region"
+            AutomationProperties.Name="Conversation">
+      <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 Text="Messages appear here." />
+    </Border>
+  </DockPanel>
+</UserControl>

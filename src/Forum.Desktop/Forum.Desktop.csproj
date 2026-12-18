@@ -1,11 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Composition root and interactive decisions. The Avalonia shell arrives with F08. -->
+  <!-- Composition root, Avalonia shell and interactive decisions (ADR 001, docs/DESIGN.md). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>Forum.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- Avalonia's build-time telemetry target: excluded so that building Forum sends nothing over the network. -->
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Forum.Core\Forum.Core.csproj" />
     <ProjectReference Include="..\Forum.Platform\Forum.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Forum.Desktop.Tests" />
   </ItemGroup>
 </Project>

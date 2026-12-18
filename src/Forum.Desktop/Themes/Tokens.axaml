@@ -1,0 +1,71 @@
+<!--
+  Forum's semantic design tokens. Views and styles use only these keys, never literal sizes or colors.
+
+  Geometry comes from the approved translation matrix in docs/DESIGN.md (one CSS pixel of the Forma v0.2
+  reference at 100% = one logical unit). Colors and type sizes are NEUTRAL PLACEHOLDERS: the Forma v0.2
+  reference, fonts, icons and the Forum logo have not been supplied (design/README.md). When they arrive,
+  only the values in this file change; the keys stay.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Geometry (docs/DESIGN.md translation matrix) -->
+  <x:Double x:Key="Forum.Size.ButtonHeight">34</x:Double>
+  <x:Double x:Key="Forum.Size.ButtonHeightCompact">28</x:Double>
+  <x:Double x:Key="Forum.Size.IconButton">32</x:Double>
+  <x:Double x:Key="Forum.Size.Icon">14</x:Double>
+  <x:Double x:Key="Forum.Space.IconGap">7</x:Double>
+  <x:Double x:Key="Forum.Space.ButtonGap">8</x:Double>
+  <x:Double x:Key="Forum.Size.TopBarHeight">61</x:Double>
+  <x:Double x:Key="Forum.Size.SidebarWidth">188</x:Double>
+  <x:Double x:Key="Forum.Size.InspectorWidth">249</x:Double>
+  <CornerRadius x:Key="Forum.Radius.Control">8</CornerRadius>
+
+  <!-- Initial window size: a neutral placeholder. Minimum size and collapse priority await the reference. -->
+  <x:Double x:Key="Forum.Size.WindowInitialWidth">1280</x:Double>
+  <x:Double x:Key="Forum.Size.WindowInitialHeight">800</x:Double>
+
+  <!-- Spacing derived from the 8-unit button gap -->
+  <Thickness x:Key="Forum.Padding.Panel">8</Thickness>
+  <Thickness x:Key="Forum.Padding.Content">16</Thickness>
+  <Thickness x:Key="Forum.Padding.Button">10,0</Thickness>
+  <Thickness x:Key="Forum.Margin.Stack">0,0,0,8</Thickness>
+  <Thickness x:Key="Forum.Margin.ComposerControls">0,8,0,0</Thickness>
+  <Thickness x:Key="Forum.Margin.ComposerInput">0,0,8,0</Thickness>
+  <Thickness x:Key="Forum.Border.Hairline">1</Thickness>
+  <x:Double x:Key="Forum.Size.ComposerMaxHeight">200</x:Double>
+
+  <!-- Typography (placeholder sizes; the font family stays the platform default until licensed fonts are supplied) -->
+  <x:Double x:Key="Forum.FontSize.Body">13</x:Double>
+  <x:Double x:Key="Forum.FontSize.Caption">12</x:Double>
+  <x:Double x:Key="Forum.FontSize.Title">15</x:Double>
+  <x:Double x:Key="Forum.FontSize.Product">16</x:Double>
+
+  <!-- Surfaces, foreground, border, focus and state (neutral placeholders) -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Forum.Brush.Surface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceSidebar" Color="#F6F6F6" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceRaised" Color="#FAFAFA" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceHover" Color="#ECECEC" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceSelected" Color="#E4E4E4" />
+      <SolidColorBrush x:Key="Forum.Brush.Border" Color="#E2E2E2" />
+      <SolidColorBrush x:Key="Forum.Brush.Foreground" Color="#1F1F1F" />
+      <SolidColorBrush x:Key="Forum.Brush.ForegroundMuted" Color="#6B6B6B" />
+      <SolidColorBrush x:Key="Forum.Brush.Focus" Color="#1F1F1F" />
+      <SolidColorBrush x:Key="Forum.Brush.Error" Color="#B3261E" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Forum.Brush.Surface" Color="#1E1E1E" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceSidebar" Color="#181818" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceRaised" Color="#232323" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceHover" Color="#2C2C2C" />
+      <SolidColorBrush x:Key="Forum.Brush.SurfaceSelected" Color="#333333" />
+      <SolidColorBrush x:Key="Forum.Brush.Border" Color="#2E2E2E" />
+      <SolidColorBrush x:Key="Forum.Brush.Foreground" Color="#EDEDED" />
+      <SolidColorBrush x:Key="Forum.Brush.ForegroundMuted" Color="#A0A0A0" />
+      <SolidColorBrush x:Key="Forum.Brush.Focus" Color="#EDEDED" />
+      <SolidColorBrush x:Key="Forum.Brush.Error" Color="#F2B8B5" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
