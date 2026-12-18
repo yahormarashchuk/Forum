@@ -70,6 +70,40 @@ public sealed class ReviewFollowUpTests
         Assert.Equal(created.Id, harness.Shell.Conversations[0].Id);
         Assert.Equal(created.Id, harness.Shell.SelectedConversation?.Id);
         Assert.Equal("New chat", harness.Shell.Chat.Heading);
+        Assert.Same(harness.Shell.SelectedConversation, harness.Find<ListBox>("ConversationList").SelectedItem);
+    }
+
+    [AvaloniaFact]
+    public void The_list_highlights_the_selection_after_every_reload()
+    {
+        var harness = ShellHarness.Open();
+        var list = harness.Find<ListBox>("ConversationList");
+        harness.Shell.SelectedConversation = harness.Shell.Conversations[2];
+
+        harness.Shell.LoadAsync().GetAwaiter().GetResult();
+        ShellHarness.Pump();
+
+        Assert.Equal(harness.Shell.Conversations[2].Id, harness.Shell.SelectedConversation?.Id);
+        Assert.Same(harness.Shell.SelectedConversation, list.SelectedItem);
+    }
+
+    [AvaloniaFact]
+    public void Early_text_is_appended_to_a_draft_the_conversation_already_had()
+    {
+        var catalog = new SwitchableCatalog();
+        var harness = ShellHarness.Open(catalog: catalog);
+        var first = harness.Shell.SelectedConversation!;
+        harness.Shell.Composer.Draft = "x";
+
+        catalog.Empty = true;
+        harness.Shell.LoadAsync().GetAwaiter().GetResult();
+        Assert.Null(harness.Shell.SelectedConversation);
+        harness.Shell.Composer.Draft = "y";
+        catalog.Empty = false;
+        harness.Shell.LoadAsync().GetAwaiter().GetResult();
+
+        Assert.Equal(first.Id, harness.Shell.SelectedConversation?.Id);
+        Assert.Equal("x" + Environment.NewLine + "y", harness.Shell.Composer.Draft);
     }
 
     [AvaloniaFact]
@@ -259,6 +293,37 @@ public sealed class ReviewFollowUpTests
     }
 
     [AvaloniaFact]
+    public async Task A_resource_owned_while_deferred_work_stops_is_disposed_in_order_before_shutdown_returns()
+    {
+        var order = new List<string>();
+        var entered = new ManualResetEventSlim();
+        ShellComposition? composition = null;
+        var cooperative = new DelegateInitializer("opens-store-late", async cancellationToken =>
+        {
+            entered.Set();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                await Task.Delay(50, CancellationToken.None); // Finishing its work during the cancellation window.
+                composition!.Own(new TrackingResource("late-store", order, delay: TimeSpan.FromMilliseconds(50)));
+                throw;
+            }
+        });
+        composition = CreateDetached([cooperative]);
+        composition.Own(new TrackingResource("early", order));
+        composition.Deferred.Start();
+        Assert.True(entered.Wait(Patience, TestContext.Current.CancellationToken));
+
+        Assert.True(await Task.Run(() => composition.Shutdown(Patience), TestContext.Current.CancellationToken));
+
+        Assert.Equal(["late-store", "early"], order);
+        entered.Dispose();
+    }
+
+    [AvaloniaFact]
     public async Task A_resource_owned_after_shutdown_is_disposed_at_once()
     {
         var composition = CreateDetached([]);
@@ -343,20 +408,40 @@ public sealed class ReviewFollowUpTests
     private static ShellComposition CreateDetached(IEnumerable<IDeferredInitializer> deferred) =>
         ShellComposition.Create(new StartupTimeline(TimeProvider.System, TimeSpan.Zero), deferred: deferred);
 
-    private sealed class TrackingResource(string name, List<string>? order = null, bool fail = false) : IAsyncDisposable
+    private sealed class TrackingResource(string name, List<string>? order = null, bool fail = false, TimeSpan delay = default) : IAsyncDisposable
     {
         public bool Disposed { get; private set; }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay);
+            }
+
             lock (order ?? [])
             {
                 order?.Add(name);
             }
 
             Disposed = true;
-            return fail ? ValueTask.FromException(new IOException("dispose failed")) : ValueTask.CompletedTask;
+            if (fail)
+            {
+                throw new IOException("dispose failed");
+            }
         }
+    }
+
+    private sealed class SwitchableCatalog : IConversationCatalog
+    {
+        private readonly FakeConversationCatalog _inner = FakeConversationCatalog.WithSyntheticChats();
+
+        public bool Empty { get; set; }
+
+        public Task<IReadOnlyList<Chat>> ListRecentAsync(int limit, CancellationToken cancellationToken) =>
+            Empty ? Task.FromResult<IReadOnlyList<Chat>>([]) : _inner.ListRecentAsync(limit, cancellationToken);
+
+        public Task<Chat> CreateAsync(string title, CancellationToken cancellationToken) => _inner.CreateAsync(title, cancellationToken);
     }
 
     private sealed class DelegateInitializer(string name, Func<CancellationToken, Task> run) : IDeferredInitializer

@@ -256,6 +256,30 @@ internal sealed class ShellViewModel : ObservableObject
 
         var keep = selectedId is { } id ? Conversations.FirstOrDefault(c => c.Id == id) : null;
         Select(keep ?? Conversations.FirstOrDefault());
+
+        ResyncListSelection();
+    }
+
+    /// <summary>
+    /// The list dropped its selection when it was cleared, and that null was ignored. When the same item is
+    /// kept, re-announcing it is not enough (the binding skips an unchanged value), so announce null and then
+    /// the selection. The guard ignores any null the list echoes; drafts and pages are not touched.
+    /// </summary>
+    private void ResyncListSelection()
+    {
+        var selected = _selectedConversation;
+        _applyingLoad = true;
+        try
+        {
+            _selectedConversation = null;
+            OnPropertyChanged(nameof(SelectedConversation));
+            _selectedConversation = selected;
+            OnPropertyChanged(nameof(SelectedConversation));
+        }
+        finally
+        {
+            _applyingLoad = false;
+        }
     }
 
     private void FinishLoad(int generation)
@@ -337,7 +361,11 @@ internal sealed class ShellViewModel : ObservableObject
         if (previous is null && value is not null && Composer.Draft.Length > 0)
         {
             // Nothing was selected before: text typed while the list was still loading (or empty) stays in
-            // the composer and now belongs to the incoming conversation.
+            // the composer and now belongs to the incoming conversation, after any draft it already had.
+            if (_drafts.Remove(value.Id, out var earlier))
+            {
+                Composer.Draft = earlier + Environment.NewLine + Composer.Draft;
+            }
         }
         else if (value is not null && _drafts.TryGetValue(value.Id, out var draft))
         {

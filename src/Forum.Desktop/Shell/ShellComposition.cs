@@ -100,6 +100,9 @@ internal sealed class ShellComposition
 
     private async Task ShutdownAsync()
     {
+        // Deferred work stops first, so no initializer still uses a resource being disposed. An initializer
+        // that finishes cooperatively during this wait may still Own its resource; it joins the ordered list.
+        await DisposeQuietlyAsync(Deferred).ConfigureAwait(false);
         IAsyncDisposable[] resources;
         lock (_gate)
         {
@@ -108,8 +111,6 @@ internal sealed class ShellComposition
             _resources.Clear();
         }
 
-        // Deferred work stops first, so no initializer still uses a resource being disposed.
-        await DisposeQuietlyAsync(Deferred).ConfigureAwait(false);
         for (var i = resources.Length - 1; i >= 0; i--)
         {
             await DisposeQuietlyAsync(resources[i]).ConfigureAwait(false);
