@@ -32,7 +32,7 @@ internal sealed class SyntheticResponse
     public bool HoldOpen { get; init; }
 
     /// <summary>Wait this long before sending the status line.</summary>
-    public TimeSpan HeaderDelay { get; init; }
+    public TimeSpan HeaderDelay { get; set; }
 
     public static SyntheticResponse Json(string json, int status = 200) => Body("application/json", Encoding.UTF8.GetBytes(json), status);
 

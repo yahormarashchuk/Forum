@@ -382,6 +382,7 @@ internal sealed class PrimaryExchange : IAsyncDisposable
     private long _read;
     private bool _eof;
     private bool _recorded;
+    private string? _expired;
 
     public PrimaryExchange(PrimaryConnection connection, HttpResponseMessage response, Stream body, CancellationTokenSource total, CallTimer timer, PrimaryCallKind kind, CancellationToken user)
     {
@@ -501,6 +502,12 @@ internal sealed class PrimaryExchange : IAsyncDisposable
 
     private async Task FillAsync()
     {
+        _user.ThrowIfCancellationRequested();
+        if (_expired is { } expired)
+        {
+            throw Fail(expired);
+        }
+
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(_total.Token);
         idle.CancelAfter(_connection.Profile.Deadlines.Idle);
         int read;
@@ -510,7 +517,16 @@ internal sealed class PrimaryExchange : IAsyncDisposable
         }
         catch (OperationCanceledException e) when (!_user.IsCancellationRequested)
         {
-            throw Fail(_total.IsCancellationRequested ? PrimaryErrorCodes.TotalTimeout : PrimaryErrorCodes.IdleTimeout, e);
+            throw Fail(Deadline(), e);
+        }
+        catch (ObjectDisposedException e) when (_user.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(null, e, _user);
+        }
+        catch (ObjectDisposedException e)
+        {
+            // Defensive: a teardown this exchange did not see coming is still a coded failure, never a raw exception.
+            throw Fail(idle.IsCancellationRequested ? Deadline() : PrimaryErrorCodes.ConnectionLost, e);
         }
         catch (IOException e) when (!_user.IsCancellationRequested)
         {
@@ -519,6 +535,15 @@ internal sealed class PrimaryExchange : IAsyncDisposable
         catch (HttpRequestException e) when (!_user.IsCancellationRequested && e is not PrimaryEndpointException)
         {
             throw Fail(PrimaryErrorCodes.ConnectionLost, e);
+        }
+
+        // The handler tears the connection down from the deadline's cancellation callback. When that callback races a
+        // read that still completes with data, the read returns normally but the connection is gone, and the next read
+        // would throw ObjectDisposedException synchronously, outside the handler's cancellation mapping. The bytes in
+        // hand are valid and are delivered; the next read fails with the deadline that fired.
+        if (idle.IsCancellationRequested && !_user.IsCancellationRequested)
+        {
+            _expired = Deadline();
         }
 
         if (read == 0)
@@ -534,4 +559,6 @@ internal sealed class PrimaryExchange : IAsyncDisposable
             throw Fail(PrimaryErrorCodes.ResponseTooLarge);
         }
     }
+
+    private string Deadline() => _total.IsCancellationRequested ? PrimaryErrorCodes.TotalTimeout : PrimaryErrorCodes.IdleTimeout;
 }
